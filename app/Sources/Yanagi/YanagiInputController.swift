@@ -58,6 +58,15 @@ final class YanagiInputController: IMKInputController {
     /// where it never resolves would hang key handling in a loop.
     private static let maxAutoAdvance = 20
 
+    // Official Mozc avoids these hosts because document access can crash
+    // or block while retrieving the selection or its surrounding text.
+    private static let unsupportedContextClients: Set<String> = [
+        "com.microsoft.Excel",
+        "com.microsoft.Powerpoint",
+        "com.microsoft.Word",
+        "com.evernote.Evernote",
+    ]
+
     /// The most recently applied `Output`, used to check
     /// `candidateWindow.hasSubCandidateWindow` before forwarding a Right
     /// arrow press — see `handle(_:client:)`'s sub-candidate entry point.
@@ -179,13 +188,12 @@ final class YanagiInputController: IMKInputController {
             connectIfNeeded()
             return false
         }
-        let deadline = MozcBridge.inputDeadline()
-
         if shortcodeQuery != nil {
             return handleShortcodeSearchKey(keyEvent, client: client)
         }
 
         if subCandidateFocusedIndex != nil {
+            let deadline = MozcBridge.inputDeadline()
             switch keyEvent.specialKey {
             case .down, .space:
                 // Space advances the *parent* candidate list too (it's
@@ -229,9 +237,14 @@ final class YanagiInputController: IMKInputController {
             return true
         }
 
+        // Mozc captures the context before transitioning from idle to composition.
+        let precedingText = keyEvent.hasKeyCode && lastOutput?.preedit.segment.isEmpty != false
+            ? readPrecedingText(from: client)
+            : nil
+        let deadline = MozcBridge.inputDeadline()
         var output: Mozc_Commands_Output
         do {
-            output = try MozcBridge.sendKey(keyEvent, session: sessionID, deadline: deadline)
+            output = try MozcBridge.sendKey(keyEvent, session: sessionID, precedingText: precedingText, deadline: deadline)
         } catch {
             let hadComposition = lastOutput?.preedit.segment.isEmpty == false
             discardSession(after: error, client: client)
@@ -304,6 +317,32 @@ final class YanagiInputController: IMKInputController {
 
         apply(output, client: client)
         return output.consumed
+    }
+
+    private func readPrecedingText(from client: IMKTextInput) -> String? {
+        if let bundleID = client.bundleIdentifier(), Self.unsupportedContextClients.contains(bundleID) {
+            return nil
+        }
+        // Match upstream Mozc's limits for synchronous document access.
+        let documentLength = client.length()
+        guard (0...1_000).contains(documentLength) else { return nil }
+        let selection = client.selectedRange()
+        guard (0...documentLength).contains(selection.location),
+            (0...(documentLength - selection.location)).contains(selection.length)
+        else { return nil }
+
+        // A known empty prefix clears Mozc's stale context. Nil leaves it alone.
+        guard selection.location > 0 else { return "" }
+        let length = min(selection.location, 20)
+        let range = NSRange(location: selection.location - length, length: length)
+        // A host may adjust the range at a UTF-16 boundary.
+        var actualRange = range
+        guard let text = client.string(from: range, actualRange: &actualRange),
+            (1...length).contains(actualRange.length),
+            actualRange.location == selection.location - actualRange.length,
+            text.utf16.count == actualRange.length
+        else { return nil }
+        return text
     }
 
     override func commitComposition(_ sender: Any!) {

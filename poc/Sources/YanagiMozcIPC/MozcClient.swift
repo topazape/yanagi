@@ -130,11 +130,16 @@ public actor MozcClient {
     /// already implements what Space / arrow keys / Enter / Escape do —
     /// exactly like every other Mozc client (mac/mozc_imk_input_controller.mm
     /// included). The caller only has to render whatever `Output` says.
-    public func sendKey(_ keyEvent: Mozc_Commands_KeyEvent, session: UInt64, deadline: DispatchTime? = nil) async throws -> Mozc_Commands_Output {
+    public func sendKey(
+        _ keyEvent: Mozc_Commands_KeyEvent, session: UInt64, precedingText: String? = nil, deadline: DispatchTime? = nil
+    ) async throws -> Mozc_Commands_Output {
         var input = Mozc_Commands_Input()
         input.type = .sendKey
         input.id = session
         input.key = keyEvent
+        if let precedingText {
+            input.context.precedingText = precedingText
+        }
         return try call(input, deadline: deadline)
     }
 
