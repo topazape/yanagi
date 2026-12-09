@@ -22,7 +22,13 @@ mkdir -p "$OUT_DIR"
 rm -rf "$OUT_APP"
 
 osacompile -o "$OUT_APP" "$SCRIPT_DIR/dmg/Uninstall Yanagi.applescript"
-/usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier com.topazape.inputmethod.yanagi.uninstaller" "$OUT_APP/Contents/Info.plist"
+INFO_PLIST="$OUT_APP/Contents/Info.plist"
+UNINSTALLER_ID="com.topazape.inputmethod.yanagi.uninstaller"
+if /usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$INFO_PLIST" >/dev/null 2>&1; then
+  /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier $UNINSTALLER_ID" "$INFO_PLIST"
+else
+  /usr/libexec/PlistBuddy -c "Add :CFBundleIdentifier string $UNINSTALLER_ID" "$INFO_PLIST"
+fi
 
 # Use a desaturated variant of Yanagi's own icon instead of osacompile's
 # default AppleScript applet icon (a generic scroll) — same mark, gray
