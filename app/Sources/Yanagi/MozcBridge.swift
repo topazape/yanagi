@@ -38,8 +38,12 @@ enum MozcBridge {
         Task { try? await client.deleteSession(id, deadline: deadline) }
     }
 
-    static func sendKey(_ keyEvent: Mozc_Commands_KeyEvent, session: UInt64, deadline: DispatchTime) throws -> Mozc_Commands_Output {
-        try runSync(until: deadline) { try await client.sendKey(keyEvent, session: session, deadline: deadline) }
+    static func sendKey(
+        _ keyEvent: Mozc_Commands_KeyEvent, session: UInt64, precedingText: String? = nil, deadline: DispatchTime
+    ) throws -> Mozc_Commands_Output {
+        try runSync(until: deadline) {
+            try await client.sendKey(keyEvent, session: session, precedingText: precedingText, deadline: deadline)
+        }
     }
 
     static func submit(session: UInt64, deadline: DispatchTime) throws -> Mozc_Commands_Output {
