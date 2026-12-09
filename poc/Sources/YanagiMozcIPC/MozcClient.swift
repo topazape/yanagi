@@ -20,6 +20,7 @@ public actor MozcClient {
         case handshakeFailed(reason: String)
         case protocolError(String)
         case sessionFailure
+        case requestTimedOut
 
         public var description: String {
             switch self {
@@ -31,6 +32,8 @@ public actor MozcClient {
                 return "protocol error: \(message)"
             case .sessionFailure:
                 return "Mozc rejected the request"
+            case .requestTimedOut:
+                return "Mozc request timed out"
             }
         }
     }
@@ -62,11 +65,11 @@ public actor MozcClient {
         return output.id
     }
 
-    public func deleteSession(_ id: UInt64) async throws {
+    public func deleteSession(_ id: UInt64, deadline: DispatchTime? = nil) async throws {
         var input = Mozc_Commands_Input()
         input.type = .deleteSession
         input.id = id
-        _ = try call(input)
+        _ = try call(input, deadline: deadline)
     }
 
     // MARK: - Conversion
@@ -127,38 +130,38 @@ public actor MozcClient {
     /// already implements what Space / arrow keys / Enter / Escape do —
     /// exactly like every other Mozc client (mac/mozc_imk_input_controller.mm
     /// included). The caller only has to render whatever `Output` says.
-    public func sendKey(_ keyEvent: Mozc_Commands_KeyEvent, session: UInt64) async throws -> Mozc_Commands_Output {
+    public func sendKey(_ keyEvent: Mozc_Commands_KeyEvent, session: UInt64, deadline: DispatchTime? = nil) async throws -> Mozc_Commands_Output {
         var input = Mozc_Commands_Input()
         input.type = .sendKey
         input.id = session
         input.key = keyEvent
-        return try call(input)
+        return try call(input, deadline: deadline)
     }
 
     /// Forces the current composition to commit (`SessionCommand.SUBMIT`),
     /// equivalent to the user pressing Enter. Used when IMKit tears the
     /// composition down from outside (focus loss, IME switch) rather than
     /// from a key event we can just forward.
-    public func submit(session: UInt64) async throws -> Mozc_Commands_Output {
+    public func submit(session: UInt64, deadline: DispatchTime? = nil) async throws -> Mozc_Commands_Output {
         var input = Mozc_Commands_Input()
         input.type = .sendCommand
         input.id = session
         var command = Mozc_Commands_SessionCommand()
         command.type = .submit
         input.command = command
-        return try call(input)
+        return try call(input, deadline: deadline)
     }
 
     /// Sends a raw `SessionCommand` (e.g. `SUBMIT_CANDIDATE` with an
     /// explicit `Candidate.id`, for cascading sub-candidate windows,
     /// which have no dedicated key — mozc's own UI expects a direct
     /// pick, not keyboard navigation, for those).
-    public func sendCommand(_ command: Mozc_Commands_SessionCommand, session: UInt64) async throws -> Mozc_Commands_Output {
+    public func sendCommand(_ command: Mozc_Commands_SessionCommand, session: UInt64, deadline: DispatchTime? = nil) async throws -> Mozc_Commands_Output {
         var input = Mozc_Commands_Input()
         input.type = .sendCommand
         input.id = session
         input.command = command
-        return try call(input)
+        return try call(input, deadline: deadline)
     }
 
     // MARK: - Maintenance (#39: settings window "履歴のリセット")
@@ -213,7 +216,13 @@ public actor MozcClient {
 
     // MARK: - Transport
 
-    private func call(_ input: Mozc_Commands_Input) throws -> Mozc_Commands_Output {
+    private func call(_ input: Mozc_Commands_Input, deadline: DispatchTime? = nil) throws -> Mozc_Commands_Output {
+        let deadline = deadline ?? .now() + callTimeout
+        // A timed-out IMKit callback may have been waiting for the actor.
+        // Drop its request before it can change the abandoned session.
+        try Task.checkCancellation()
+        guard DispatchTime.now() < deadline else { throw MozcError.requestTimedOut }
+
         let requestData: Data
         do {
             requestData = try input.serializedData()
@@ -223,7 +232,7 @@ public actor MozcClient {
 
         let serverPort = try Self.lookUpConverterPort(serviceName: serviceName)
         defer { Self.releaseConverterPort(serverPort) }
-        let responseData = try machCall(requestData, serverPort: serverPort, timeout: callTimeout)
+        let responseData = try machCall(requestData, serverPort: serverPort, deadline: deadline)
 
         let output: Mozc_Commands_Output
         do {

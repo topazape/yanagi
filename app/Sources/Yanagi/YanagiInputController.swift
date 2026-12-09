@@ -11,16 +11,20 @@
 //
 import Cocoa
 import InputMethodKit
+import YanagiMozcIPC
 import YanagiMozcProto
 
 @objc(YanagiInputController)
 final class YanagiInputController: IMKInputController {
 
-    /// One Mozc converter session per IMKit client connection, created on
-    /// activation and torn down on deactivation — mirrors how IMKit
-    /// itself scopes one controller instance per client.
+    // IMKit callbacks and the session task's completion run on the main
+    // thread. Coordinate retries across controllers for the same service.
+    private static var isConnecting = false
+    private static var nextConnectionAttempt: TimeInterval = 0
+
     private var sessionID: UInt64?
-    private var nextConnectionAttempt: TimeInterval = 0
+    private var connectionTask: Task<Void, Never>?
+    private var connectionFailed = false
 
     private let candidateWindow = CandidateWindowController()
 
@@ -113,29 +117,52 @@ final class YanagiInputController: IMKInputController {
     }
 
     private func connectIfNeeded() {
-        guard sessionID == nil, ProcessInfo.processInfo.systemUptime >= nextConnectionAttempt else { return }
-        do {
-            sessionID = try MozcBridge.createSession()
-            nextConnectionAttempt = 0
-        } catch {
-            NSLog("Yanagi: failed to create Mozc session: \(error)")
-            nextConnectionAttempt = ProcessInfo.processInfo.systemUptime + 1
+        guard sessionID == nil, connectionTask == nil, !Self.isConnecting,
+            ProcessInfo.processInfo.systemUptime >= Self.nextConnectionAttempt
+        else { return }
+
+        Self.isConnecting = true
+        connectionTask = Task { @MainActor [weak self] in
+            defer {
+                Self.isConnecting = false
+                if !Task.isCancelled { self?.connectionTask = nil }
+            }
+            do {
+                let id = try await MozcBridge.createSession()
+                guard !Task.isCancelled, let self else {
+                    // The focus may have changed while launchd started Mozc.
+                    MozcBridge.deleteSession(id)
+                    return
+                }
+                self.sessionID = id
+                self.connectionFailed = false
+            } catch is CancellationError {
+                // A focus change canceled the connection before it was sent.
+            } catch {
+                Self.deferConnectionAttempts()
+                NSLog("Yanagi: failed to create Mozc session: \(error)")
+                if !Task.isCancelled { self?.connectionFailed = true }
+            }
         }
     }
 
+    private static func deferConnectionAttempts() {
+        nextConnectionAttempt = ProcessInfo.processInfo.systemUptime + 1
+    }
+
     override func deactivateServer(_ sender: Any!) {
+        connectionTask?.cancel()
+        connectionTask = nil
         if let client = sender as? IMKTextInput {
             flush(client: client)
         }
         candidateWindow.hide()
         if let sessionID {
-            do {
-                try MozcBridge.deleteSession(sessionID)
-            } catch {
-                NSLog("Yanagi: failed to delete Mozc session: \(error)")
-            }
+            MozcBridge.deleteSession(sessionID)
         }
         sessionID = nil
+        lastOutput = nil
+        resetCandidateState()
         super.deactivateServer(sender)
     }
 
@@ -143,8 +170,11 @@ final class YanagiInputController: IMKInputController {
         guard let event, event.type == .keyDown else { return false }
         guard let client = sender as? IMKTextInput else { return false }
         guard let keyEvent = MozcKeyEventMapping.keyEvent(for: event) else { return false }
-        connectIfNeeded()
-        guard let sessionID else { return false }
+        guard let sessionID else {
+            connectIfNeeded()
+            return false
+        }
+        let deadline = MozcBridge.inputDeadline()
 
         if shortcodeQuery != nil {
             return handleShortcodeSearchKey(keyEvent, client: client)
@@ -159,13 +189,13 @@ final class YanagiInputController: IMKInputController {
                 // CandidateListState.update's doc comment) — the sub-
                 // candidate list only has one navigation model, so both
                 // keys drive it the same way here.
-                moveSubCandidateFocus(by: 1, keyEvent: keyEvent, session: sessionID, client: client)
+                moveSubCandidateFocus(by: 1, keyEvent: keyEvent, session: sessionID, client: client, deadline: deadline)
                 return true
             case .up:
-                moveSubCandidateFocus(by: -1, keyEvent: keyEvent, session: sessionID, client: client)
+                moveSubCandidateFocus(by: -1, keyEvent: keyEvent, session: sessionID, client: client, deadline: deadline)
                 return true
             case .enter:
-                commitSubCandidate(session: sessionID, client: client)
+                commitSubCandidate(session: sessionID, client: client, deadline: deadline)
                 return true
             case .left, .escape:
                 exitSubCandidateMode(client: client)
@@ -194,7 +224,7 @@ final class YanagiInputController: IMKInputController {
 
         var output: Mozc_Commands_Output
         do {
-            output = try MozcBridge.sendKey(keyEvent, session: sessionID)
+            output = try MozcBridge.sendKey(keyEvent, session: sessionID, deadline: deadline)
         } catch {
             let hadComposition = lastOutput?.preedit.segment.isEmpty == false
             discardSession(after: error, client: client)
@@ -248,10 +278,11 @@ final class YanagiInputController: IMKInputController {
             output.hasCandidateWindow,
             output.candidateWindow.hasFocusedIndex,
             output.candidateWindow.focusedIndex == lastFocusedIndex,
-            autoAdvanceCount < Self.maxAutoAdvance
+            autoAdvanceCount < Self.maxAutoAdvance,
+            DispatchTime.now() < deadline
         {
             do {
-                output = try MozcBridge.sendKey(keyEvent, session: sessionID)
+                output = try MozcBridge.sendKey(keyEvent, session: sessionID, deadline: deadline)
             } catch {
                 discardSession(after: error, client: client)
                 return true
@@ -284,7 +315,7 @@ final class YanagiInputController: IMKInputController {
             action: #selector(showSettings),
             keyEquivalent: ""
         )
-        if sessionID == nil, nextConnectionAttempt > 0 {
+        if sessionID == nil, connectionFailed {
             menu.addItem(
                 withTitle: "Mozc Server に接続できません。セットアップを確認…",
                 action: #selector(showMozcSetup),
@@ -311,7 +342,7 @@ final class YanagiInputController: IMKInputController {
     private func flush(client: IMKTextInput) {
         guard let sessionID else { return }
         do {
-            let output = try MozcBridge.submit(session: sessionID)
+            let output = try MozcBridge.submit(session: sessionID, deadline: MozcBridge.inputDeadline())
             lastOutput = output
             apply(output, client: client)
         } catch {
@@ -339,8 +370,16 @@ final class YanagiInputController: IMKInputController {
 
     private func discardSession(after error: Error, client: IMKTextInput) {
         NSLog("Yanagi: lost Mozc session: \(error)")
+        let abandonedSession = sessionID
         sessionID = nil
-        nextConnectionAttempt = ProcessInfo.processInfo.systemUptime
+        connectionFailed = true
+        // A stale ID can be replaced as soon as the server is answering.
+        switch error as? MozcClient.MozcError {
+        case .sessionFailure?: break
+        default:
+            Self.deferConnectionAttempts()
+        }
+        if let abandonedSession { MozcBridge.deleteSession(abandonedSession) }
         lastOutput = nil
         resetCandidateState()
         apply(Mozc_Commands_Output(), client: client)
@@ -371,7 +410,7 @@ final class YanagiInputController: IMKInputController {
     /// same stalled focusedIndex it was at on entry, so getting back to
     /// the first main candidate means resuming its own stall countdown
     /// — see `exitSubCandidateModeAndWrapToStart`.
-    private func moveSubCandidateFocus(by delta: Int, keyEvent: Mozc_Commands_KeyEvent, session: UInt64, client: IMKTextInput) {
+    private func moveSubCandidateFocus(by delta: Int, keyEvent: Mozc_Commands_KeyEvent, session: UInt64, client: IMKTextInput, deadline: DispatchTime) {
         guard let index = subCandidateFocusedIndex, !subCandidateIDs.isEmpty else { return }
         let newIndex = index + delta
         if newIndex < 0 {
@@ -379,7 +418,7 @@ final class YanagiInputController: IMKInputController {
             return
         }
         if newIndex >= subCandidateIDs.count {
-            exitSubCandidateModeAndWrapToStart(keyEvent: keyEvent, session: session, client: client)
+            exitSubCandidateModeAndWrapToStart(keyEvent: keyEvent, session: session, client: client, deadline: deadline)
             return
         }
         subCandidateFocusedIndex = newIndex
@@ -396,7 +435,7 @@ final class YanagiInputController: IMKInputController {
     /// drives it the rest of the way through its own
     /// `CandidateWindow.pageSize`-bounded stall, the same mechanism
     /// `handle(_:client:)`'s own end-of-list auto-advance loop uses.
-    private func exitSubCandidateModeAndWrapToStart(keyEvent: Mozc_Commands_KeyEvent, session: UInt64, client: IMKTextInput) {
+    private func exitSubCandidateModeAndWrapToStart(keyEvent: Mozc_Commands_KeyEvent, session: UInt64, client: IMKTextInput, deadline: DispatchTime) {
         guard let stalledOutput = subCandidateParentOutput, stalledOutput.candidateWindow.hasFocusedIndex else {
             exitSubCandidateMode(client: client)
             return
@@ -410,10 +449,11 @@ final class YanagiInputController: IMKInputController {
         var advanceCount = 0
         while output.candidateWindow.hasFocusedIndex,
             output.candidateWindow.focusedIndex == stalledIndex,
-            advanceCount < Self.maxAutoAdvance
+            advanceCount < Self.maxAutoAdvance,
+            DispatchTime.now() < deadline
         {
             do {
-                output = try MozcBridge.sendKey(keyEvent, session: session)
+                output = try MozcBridge.sendKey(keyEvent, session: session, deadline: deadline)
             } catch {
                 discardSession(after: error, client: client)
                 return
@@ -473,7 +513,7 @@ final class YanagiInputController: IMKInputController {
     /// verified against the raw protocol to *not* itself commit, so a
     /// normal `SUBMIT` follows, exactly like Enter would on the parent
     /// list.
-    private func commitSubCandidate(session: UInt64, client: IMKTextInput) {
+    private func commitSubCandidate(session: UInt64, client: IMKTextInput, deadline: DispatchTime) {
         guard let index = subCandidateFocusedIndex, subCandidateIDs.indices.contains(index) else {
             exitSubCandidateMode(client: client)
             return
@@ -486,8 +526,8 @@ final class YanagiInputController: IMKInputController {
             var select = Mozc_Commands_SessionCommand()
             select.type = .selectCandidate
             select.id = id
-            _ = try MozcBridge.sendCommand(select, session: session)
-            let output = try MozcBridge.submit(session: session)
+            _ = try MozcBridge.sendCommand(select, session: session, deadline: deadline)
+            let output = try MozcBridge.submit(session: session, deadline: deadline)
             lastOutput = output
             lastFocusedIndex = nil
             repeatedFocusStreak = 0

@@ -78,7 +78,15 @@ extension MozcClient {
     /// round trip: allocate a private receive port, send an OOL message
     /// naming it as the reply port, then block on that port for the
     /// server's answer.
-    func machCall(_ request: Data, serverPort: mach_port_t, timeout: TimeInterval) throws -> Data {
+    func machCall(_ request: Data, serverPort: mach_port_t, deadline: DispatchTime) throws -> Data {
+        func remainingTimeout() throws -> mach_msg_timeout_t {
+            let now = DispatchTime.now()
+            guard now < deadline else { throw MozcError.requestTimedOut }
+            let nanoseconds = deadline.uptimeNanoseconds - now.uptimeNanoseconds
+            // Round up to Mach's millisecond resolution.
+            return mach_msg_timeout_t(clamping: (nanoseconds - 1) / 1_000_000 + 1)
+        }
+
         var clientPort: mach_port_t = mach_port_t(MACH_PORT_NULL)
         let allocKr = mach_port_allocate(mach_task_self_, MACH_PORT_RIGHT_RECEIVE, &clientPort)
         guard allocKr == KERN_SUCCESS else {
@@ -108,8 +116,6 @@ extension MozcClient {
             }
         }
 
-        let timeoutMillis = mach_msg_timeout_t(max(timeout, 0) * 1000)
-
         var sendMessage = yanagi_mach_ipc_send_message_t()
         sendMessage.header.msgh_bits =
             UInt32(MACH_MSG_TYPE_COPY_SEND) | (UInt32(MACH_MSG_TYPE_MAKE_SEND) << 8) | MACH_MSGH_BITS_COMPLEX
@@ -126,6 +132,8 @@ extension MozcClient {
         sendMessage.count = mach_msg_type_number_t(request.count)
 
         let sendSize = sendMessage.header.msgh_size
+        try Task.checkCancellation()
+        let sendTimeout = try remainingTimeout()
         let sendKr = withUnsafeMutableBytes(of: &sendMessage) { raw -> kern_return_t in
             let headerPtr = raw.baseAddress!.assumingMemoryBound(to: mach_msg_header_t.self)
             return mach_msg(
@@ -134,13 +142,13 @@ extension MozcClient {
                 sendSize,
                 0,
                 mach_port_t(MACH_PORT_NULL),
-                timeoutMillis,
+                sendTimeout,
                 mach_port_t(MACH_PORT_NULL)
             )
         }
         guard sendKr == MACH_MSG_SUCCESS else {
             if sendKr == MACH_SEND_TIMED_OUT {
-                throw MozcError.protocolError("mach_msg send timed out after \(timeout) s")
+                throw MozcError.requestTimedOut
             }
             throw MozcError.protocolError("mach_msg send failed: kr=\(sendKr)")
         }
@@ -154,6 +162,7 @@ extension MozcClient {
             receiveMessage.header.msgh_size = mach_msg_size_t(MemoryLayout<yanagi_mach_ipc_receive_message_t>.size)
 
             let receiveSize = receiveMessage.header.msgh_size
+            let receiveTimeout = try remainingTimeout()
             let recvKr = withUnsafeMutableBytes(of: &receiveMessage) { raw -> kern_return_t in
                 let headerPtr = raw.baseAddress!.assumingMemoryBound(to: mach_msg_header_t.self)
                 return mach_msg(
@@ -162,14 +171,13 @@ extension MozcClient {
                     0,
                     receiveSize,
                     clientPort,
-                    timeoutMillis,
+                    receiveTimeout,
                     mach_port_t(MACH_PORT_NULL)
                 )
             }
 
             if recvKr == MACH_RCV_TIMED_OUT {
-                lastError = .protocolError("mach_msg receive timed out after \(timeout) s")
-                break
+                throw MozcError.requestTimedOut
             }
             guard recvKr == MACH_MSG_SUCCESS else {
                 lastError = .protocolError("mach_msg receive failed: kr=\(recvKr)")

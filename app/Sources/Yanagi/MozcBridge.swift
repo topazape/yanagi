@@ -23,24 +23,31 @@ enum MozcBridge {
 
     private static let client = MozcClient()
 
-    static func createSession() throws -> UInt64 {
-        try runSync { try await client.createSession() }
+    /// Shared budget for all IPC calls in an input callback, including
+    /// candidate navigation and time spent waiting for the IPC actor.
+    static func inputDeadline() -> DispatchTime {
+        .now() + .milliseconds(200)
     }
 
-    static func deleteSession(_ id: UInt64) throws {
-        try runSync { try await client.deleteSession(id) }
+    static func createSession() async throws -> UInt64 {
+        try await client.createSession()
     }
 
-    static func sendKey(_ keyEvent: Mozc_Commands_KeyEvent, session: UInt64) throws -> Mozc_Commands_Output {
-        try runSync { try await client.sendKey(keyEvent, session: session) }
+    static func deleteSession(_ id: UInt64) {
+        let deadline = inputDeadline()
+        Task { try? await client.deleteSession(id, deadline: deadline) }
     }
 
-    static func submit(session: UInt64) throws -> Mozc_Commands_Output {
-        try runSync { try await client.submit(session: session) }
+    static func sendKey(_ keyEvent: Mozc_Commands_KeyEvent, session: UInt64, deadline: DispatchTime) throws -> Mozc_Commands_Output {
+        try runSync(until: deadline) { try await client.sendKey(keyEvent, session: session, deadline: deadline) }
     }
 
-    static func sendCommand(_ command: Mozc_Commands_SessionCommand, session: UInt64) throws -> Mozc_Commands_Output {
-        try runSync { try await client.sendCommand(command, session: session) }
+    static func submit(session: UInt64, deadline: DispatchTime) throws -> Mozc_Commands_Output {
+        try runSync(until: deadline) { try await client.submit(session: session, deadline: deadline) }
+    }
+
+    static func sendCommand(_ command: Mozc_Commands_SessionCommand, session: UInt64, deadline: DispatchTime) throws -> Mozc_Commands_Output {
+        try runSync(until: deadline) { try await client.sendCommand(command, session: session, deadline: deadline) }
     }
 
     /// #39: settings window calls — unlike everything above, these run
@@ -65,10 +72,11 @@ enum MozcBridge {
         try await client.updateConfig(mutate)
     }
 
-    private static func runSync<T: Sendable>(_ operation: @escaping @Sendable () async throws -> T) throws -> T {
+    private static func runSync<T: Sendable>(until deadline: DispatchTime, _ operation: @escaping @Sendable () async throws -> T) throws -> T {
+        guard DispatchTime.now() < deadline else { throw MozcClient.MozcError.requestTimedOut }
         let semaphore = DispatchSemaphore(value: 0)
         let box = ResultBox<T>()
-        Task {
+        let task = Task {
             do {
                 box.result = .success(try await operation())
             } catch {
@@ -76,16 +84,16 @@ enum MozcBridge {
             }
             semaphore.signal()
         }
-        semaphore.wait()
+        guard semaphore.wait(timeout: deadline) == .success else {
+            task.cancel()
+            throw MozcClient.MozcError.requestTimedOut
+        }
         return try box.result!.get()
     }
 }
 
-/// Plain mutable box to carry the `Task`'s result back across the
-/// semaphore hand-off. `@unchecked Sendable` is safe here specifically
-/// because `semaphore.wait()` below only returns after the `Task` body
-/// has finished writing `result` and signaled — there's no concurrent
-/// access, just a hand-off.
+/// Only the task writes. The caller reads only after the semaphore is
+/// signaled, and leaves the result alone if the wait times out.
 private final class ResultBox<T>: @unchecked Sendable {
     var result: Result<T, Error>?
 }

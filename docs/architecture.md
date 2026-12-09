@@ -32,7 +32,7 @@ Yanagi uses a release build and an identifier containing `.inputmethod.` for inp
 
 ## IPC
 
-`MozcBridge` bridges synchronous InputMethodKit callbacks to the shared Swift IPC client. The client looks up `org.mozc.inputmethod.Japanese.Converter.session` via `bootstrap_look_up`. Each request sends an out-of-line protobuf `Input` using Mach message ID 3 and receives an `Output`. The frontend checks the reply status and clears stale composition when a session fails. The next eligible input can create a fresh session.
+`MozcBridge` bridges synchronous InputMethodKit callbacks to the shared Swift IPC client. The client looks up `org.mozc.inputmethod.Japanese.Converter.session` via `bootstrap_look_up`. Each request sends an out-of-line protobuf `Input` using Mach message ID 3 and receives an `Output`. A key callback shares a 200 ms wait limit across its IPC calls. Session creation runs in the background on activation or on input without a session. Keys pass through to the host while a session is pending. After a transport failure, the frontend clears stale composition and briefly backs off across controllers before attempting a new session.
 
 The Homebrew-managed LaunchAgent starts Mozc on demand. Setup and upgrades follow the [server README](https://github.com/topazape/mozc-server-macos#readme). The service name is shared with OSS Mozc, so only one registration can supply that service in a login session.
 
