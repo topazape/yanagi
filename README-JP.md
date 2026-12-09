@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/images/icon.png" width="120" height="120" alt="Yanagi のアイコン — 陽と、静まる 2 本の波">
+  <img src="docs/images/icon.png" width="120" height="120" alt="Yanagi のアイコン — 柳の枝">
 </p>
 
 <h1 align="center">yanagi</h1>
