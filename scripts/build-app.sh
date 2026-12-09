@@ -93,6 +93,10 @@ rm -rf "$BUNDLE"
 mkdir -p "$BUNDLE/Contents/MacOS"
 cp "$ARM64_BINARY" "$BUNDLE/Contents/MacOS/Yanagi"
 cp "$APP_DIR/Resources/Info.plist" "$BUNDLE/Contents/Info.plist"
+if [[ -n "${YANAGI_BUILD_NUMBER:-}" ]]; then
+  plutil -replace CFBundleVersion -string "$YANAGI_BUILD_NUMBER" "$BUNDLE/Contents/Info.plist"
+fi
+
 printf 'APPL????' > "$BUNDLE/Contents/PkgInfo"
 mkdir -p "$BUNDLE/Contents/Resources"
 cp "$REPO_ROOT/LICENSE" "$REPO_ROOT/LICENSE-Mozc" "$BUNDLE/Contents/Resources/"

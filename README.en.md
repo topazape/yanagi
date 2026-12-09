@@ -2,16 +2,16 @@
 
 [日本語](README.md)
 
-yanagi (Yet Another Nagi) is a Japanese input method frontend for Apple Silicon Macs running macOS 13 or later. It is based on nagi, uses a SwiftUI candidate window, and delegates conversion to a separately installed Mozc Server. Yanagi is currently in alpha. [nagi](https://github.com/nv-leo/nagi) · [mozc-server-macos](https://github.com/topazape/mozc-server-macos)
+Yanagi is a Japanese input method for Apple Silicon Macs running macOS 13 or later. It sends readings to Mozc Server and displays the conversion candidates it receives. Yanagi is currently in alpha.
 
-## Features
+## Typing and conversion
 
-- The candidate window keeps keyboard focus in the app you're typing into. [Demo](docs/images/candidate-window.gif)
-- Type `:` followed by an English keyword to search for emoji. Press Tab to browse all emoji. Recently used emoji appear first. [Demo](docs/images/emoji-shortcode.gif)
+- Choose candidates while keeping keyboard focus in the app you are typing in. You can adjust the candidate font size in settings. [Candidate window demo](docs/images/candidate-window.gif)
+- Type `:` followed by an English keyword to search for emoji. Press Tab immediately after `:` to browse the full list, with recently used emoji first. [Emoji demo](docs/images/emoji-shortcode.gif)
 
 ## Install
 
-1. Install Mozc Server with Homebrew and register the service as the logged-in user. [Server setup](https://github.com/topazape/mozc-server-macos#readme)
+1. Install Mozc Server with Homebrew and configure it to accept connections from Yanagi. Follow the [Mozc Server setup instructions](https://github.com/topazape/mozc-server-macos/blob/main/README.en.md).
 2. Once the cask is published, run `brew install --cask topazape/tap/yanagi`. For manual installation, extract Yanagi.zip from [Releases](https://github.com/topazape/yanagi/releases) and move Yanagi.app into `~/Library/Input Methods/`.
 3. Run `open "$HOME/Library/Input Methods/Yanagi.app"` as the logged-in user to register the input source. If quarantine blocks the ad-hoc signed app, verify the download against SHA256SUMS from the release, run `xattr -dr com.apple.quarantine "$HOME/Library/Input Methods/Yanagi.app"`, then open it again. Substitute the actual path if you customized the destination.
 4. Log out and back in, then select “ひらがな (Yanagi)” in the input menu.
@@ -35,6 +35,8 @@ Use “Uninstall Yanagi.app” or `scripts/uninstall-ime.sh` to remove Yanagi. T
 - First paint within 300 ms of the first keystroke after login.
 
 ## Development
+
+- [Build from source](app/README.md)
 
 - [Architecture](docs/architecture.md)
 - [Roadmap](docs/roadmap.md)

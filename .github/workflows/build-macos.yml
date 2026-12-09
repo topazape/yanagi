@@ -13,6 +13,7 @@ jobs:
   build:
     runs-on: macos-15-intel
     env:
+      YANAGI_BUILD_NUMBER: ${{ github.run_number }}.${{ github.run_attempt }}
       DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
     timeout-minutes: 30
     steps:
@@ -35,9 +36,11 @@ jobs:
           app="$check_dir/Yanagi.app"
           test "$(lipo -archs "$app/Contents/MacOS/Yanagi")" = arm64
           test "$(plutil -extract CFBundleIdentifier raw "$app/Contents/Info.plist")" = com.topazape.inputmethod.yanagi
+          test "$(plutil -extract CFBundleVersion raw "$app/Contents/Info.plist")" = "$YANAGI_BUILD_NUMBER"
           if [[ "$GITHUB_REF_TYPE" == tag ]]; then
             version="$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")"
-            test "$GITHUB_REF_NAME" = "v$version"
+            [[ "$GITHUB_REF_NAME" =~ ^v([0-9]+[.][0-9]+[.][0-9]+)(-[0-9A-Za-z]+([.-][0-9A-Za-z]+)*)?$ ]]
+            test "${BASH_REMATCH[1]}" = "$version"
           fi
           uninstaller="$app/Contents/Resources/Uninstall Yanagi.app"
           lipo "$uninstaller/Contents/MacOS/applet" -verify_arch arm64
@@ -67,4 +70,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           sha256sum Yanagi.zip > SHA256SUMS
-          gh release create "$GITHUB_REF_NAME" Yanagi.zip SHA256SUMS --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes
+          flags=()
+          if [[ "$GITHUB_REF_NAME" == *-* ]]; then
+            flags+=(--prerelease)
+          fi
+          gh release create "$GITHUB_REF_NAME" Yanagi.zip SHA256SUMS --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes "${flags[@]}"
