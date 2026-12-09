@@ -5,29 +5,29 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>ja</string>
 	<key>CFBundleDisplayName</key>
-	<string>Nagi</string>
+	<string>Yanagi</string>
 	<key>CFBundleExecutable</key>
-	<string>Nagi</string>
+	<string>Yanagi</string>
 	<!-- #25: Dock/Finder icon. Generated from scripts/icons/ (see
 	     scripts/build-icons.sh) — .icns referenced without its extension
 	     is the more common convention, but modern Xcode-generated
 	     Info.plists include it and both are documented as valid, so kept
 	     explicit here for clarity. -->
 	<key>CFBundleIconFile</key>
-	<string>Nagi.icns</string>
+	<string>Yanagi.icns</string>
 	<key>CFBundleIdentifier</key>
-	<!-- Draft bundle ID from issue #1 — not finalized. Must contain the
+	<!-- IMKit bundle IDs must contain the
 	     literal substring ".inputmethod." — confirmed by bisecting
 	     against known-working IMKit bundles (every one of them,
 	     Apple's own and third-party, uses this token) and finding the
 	     literal string embedded in imklaunchagent/HIToolbox's string
 	     table. Bundle IDs without it are silently never added to the
 	     Text Input Source registry, no matter what else is correct. -->
-	<string>com.nvleo.inputmethod.nagi</string>
+	<string>com.topazape.inputmethod.yanagi</string>
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
-	<string>Nagi</string>
+	<string>Yanagi</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
@@ -54,12 +54,12 @@
 	<key>NSSupportsSuddenTermination</key>
 	<true/>
 	<key>InputMethodConnectionName</key>
-	<string>Nagi_1_Connection</string>
+	<string>Yanagi_1_Connection</string>
 	<!-- ControllerClass only — neither AinuIM nor macSKK (both confirmed
 	     working) declare DataSourceClass/DelegateClass, so we dropped
 	     them to match the known-good pattern. -->
 	<key>InputMethodServerControllerClass</key>
-	<string>NagiInputController</string>
+	<string>YanagiInputController</string>
 	<key>TISIntendedLanguage</key>
 	<string>ja</string>
 	<key>tsInputMethodCharacterRepertoireKey</key>
@@ -68,7 +68,7 @@
 		<string>Latn</string>
 	</array>
 	<key>tsInputMethodIconFileKey</key>
-	<string>nagi.tiff</string>
+	<string>yanagi.tiff</string>
 	<!-- #30 follow-up: System Settings > Keyboard > Input Sources' own
 	     list row icon turned out to read neither this key nor
 	     tsInputModeMenuIconFileKey below — confirmed by
@@ -77,27 +77,27 @@
 	     CustomIcon instead (only AinuIM.app, of everything bundled with
 	     macOS, sets this), and TISIconIsTemplate must be true — a plain
 	     black-on-transparent glyph the system tints itself, hence a
-	     separate asset (Nagi-template.pdf) from nagi.tiff's colored
+	     separate asset (Yanagi-template.pdf) from yanagi.tiff's colored
 	     badge, which remains what the menu bar Input menu uses. Without
-	     this, Nagi's row fell back to some generic system glyph instead
+	     this, Yanagi's row fell back to some generic system glyph instead
 	     of its own mark.
 
-	     #35 follow-up: dropping this flag entirely (to keep nagi.tiff's
+	     #35 follow-up: dropping this flag entirely (to keep yanagi.tiff's
 	     real color in the menu bar, Google 日本語入力-style — it sets
 	     neither this nor CustomIcon) was tried on real hardware. Broke
 	     the list row above back to a blank icon without fixing the menu
 	     bar badge, which stayed blank regardless — so keep this flag.
 	     This list row itself re-reads its icon live — every asset swap
-	     during that investigation (re-signing + relaunching Nagi, no
+	     during that investigation (re-signing + relaunching Yanagi, no
 	     logout) was reflected here immediately, working or broken. The
 	     menu bar badge is the one that didn't: unrelated to this flag or
-	     nagi.tiff's format, it turned out to need an actual login, like
+	     yanagi.tiff's format, it turned out to need an actual login, like
 	     every other Text Input Source change in this app (see
 	     InputSourceRegistration.swift's file header) — a *changed* icon
 	     for an *already-registered* source doesn't get picked up by
-	     relaunching Nagi or toggling other input sources, only by the
+	     relaunching Yanagi or toggling other input sources, only by the
 	     next login. Confirmed on real hardware — the menu bar badge
-	     rendered correctly after a real logout/login, once nagi.tiff was
+	     rendered correctly after a real logout/login, once yanagi.tiff was
 	     redrawn as an alpha-cutout matching AinuIM.app's own Ainu.tiff
 	     (see scripts/icons/generate.py) with
 	     correct HiDPI tagging (scripts/icons/mktiff.swift). -->
@@ -115,15 +115,15 @@
 	<dict>
 		<key>tsInputModeListKey</key>
 		<dict>
-			<key>com.nvleo.inputmethod.nagi.Hiragana</key>
+			<key>com.topazape.inputmethod.yanagi.Hiragana</key>
 			<dict>
 				<key>TISIconLabels</key>
 				<dict>
 					<key>CustomIcon</key>
-					<string>Nagi-template.pdf</string>
+					<string>Yanagi-template.pdf</string>
 				</dict>
 				<key>TISInputSourceID</key>
-				<string>com.nvleo.inputmethod.nagi.Hiragana</string>
+				<string>com.topazape.inputmethod.yanagi.Hiragana</string>
 				<key>TISIntendedLanguage</key>
 				<string>ja</string>
 				<key>tsInputModeDefaultStateKey</key>
@@ -131,7 +131,7 @@
 				<key>tsInputModeIsVisibleKey</key>
 				<true/>
 				<key>tsInputModeMenuIconFileKey</key>
-				<string>nagi.tiff</string>
+				<string>yanagi.tiff</string>
 				<key>tsInputModePrimaryInScriptKey</key>
 				<false/>
 				<key>tsInputModeScriptKey</key>
@@ -140,7 +140,7 @@
 		</dict>
 		<key>tsVisibleInputModeOrderedArrayKey</key>
 		<array>
-			<string>com.nvleo.inputmethod.nagi.Hiragana</string>
+			<string>com.topazape.inputmethod.yanagi.Hiragana</string>
 		</array>
 	</dict>
 </dict>

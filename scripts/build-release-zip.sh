@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 #
-# build-release-zip.sh — package Nagi.app as a .zip for the curl-based
-# installer (scripts/install-nagi.sh), replacing the earlier .dmg +
-# "Install Nagi.app" approach (#30 follow-up).
+# build-release-zip.sh — package Yanagi.app as a .zip for the curl-based
+# installer (scripts/install-yanagi.sh), replacing the earlier .dmg +
+# "Install Yanagi.app" approach (#30 follow-up).
 #
 # The .dmg approach was abandoned after real-machine testing found a
 # dead end: any ad-hoc signed app (no paid Apple Developer ID, so no
@@ -20,7 +20,7 @@
 # browser) — Gatekeeper's quarantine mount-option enforcement never
 # gets involved, and the ad-hoc/notarization warning never triggers.
 # So the fix is distribution-channel-level, not code-level:
-# scripts/install-nagi.sh downloads this .zip with curl instead of a
+# scripts/install-yanagi.sh downloads this .zip with curl instead of a
 # person clicking a browser download link.
 #
 # `ditto`, not `zip`/`Compress-Archive`-equivalent tools, because it's
@@ -33,7 +33,7 @@
 #
 # Usage: build-release-zip.sh
 #
-# Produces .build-release/Nagi.zip. Rebuilds Nagi.app first (same
+# Produces .build-release/Yanagi.zip. Rebuilds Yanagi.app first (same
 # release build build-app.sh always produces).
 
 set -euo pipefail
@@ -43,9 +43,9 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 
 "$SCRIPT_DIR/build-app.sh" release
 
-APP_BUNDLE="$REPO_ROOT/.build-app/Nagi.app"
+APP_BUNDLE="$REPO_ROOT/.build-app/Yanagi.app"
 OUT_DIR="$REPO_ROOT/.build-release"
-OUT_ZIP="$OUT_DIR/Nagi.zip"
+OUT_ZIP="$OUT_DIR/Yanagi.zip"
 
 mkdir -p "$OUT_DIR"
 rm -f "$OUT_ZIP"
@@ -58,7 +58,7 @@ echo "Done: $OUT_ZIP"
 echo
 echo "Ad-hoc signed, unnotarized, but that's fine here — this .zip is"
 echo "meant to be uploaded as a GitHub Release asset and fetched by"
-echo "scripts/install-nagi.sh via curl, which never sets"
+echo "scripts/install-yanagi.sh via curl, which never sets"
 echo "com.apple.quarantine (a browser download of this same .zip would"
-echo "hit the same Gatekeeper wall Nagi.app itself does; see that"
+echo "hit the same Gatekeeper wall Yanagi.app itself does; see that"
 echo "script's header)."

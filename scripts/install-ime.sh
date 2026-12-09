@@ -1,21 +1,11 @@
 #!/usr/bin/env bash
 #
-# install-ime.sh — build Nagi.app and register it as an Input Method.
-#
-# macOS only picks up new/changed Input Method registrations after a
-# full reboot — logging out and back in is NOT enough, even though
-# that's the commonly-cited advice. See build-app.sh for the other
-# hard-won requirements (release build, ".inputmethod." in the bundle
-# ID) that have to be right before a reboot is even worth trying.
+# install-ime.sh — build Yanagi.app and register it as an Input Method.
 #
 # Usage: install-ime.sh [debug|release] [--system]
 #
 #   --system installs to /Library/Input Methods/ (system-wide) instead
-#   of the per-user ~/Library/Input Methods/. Verified working under
-#   --system; per-user was never re-verified after the ".inputmethod."
-#   fix (an earlier, since-superseded finding claimed per-user doesn't
-#   get picked up at all — that finding predates the real root cause,
-#   so it's untrusted but left as the default-suspect path).
+#   of the per-user ~/Library/Input Methods/.
 #
 #   The build itself always runs as the invoking user (not root), even
 #   under --system, so `.build`/`.build-app` don't end up root-owned —
@@ -54,7 +44,7 @@ done
 
 "$SCRIPT_DIR/build-app.sh" "$CONFIGURATION"
 
-SRC="$REPO_ROOT/.build-app/Nagi.app"
+SRC="$REPO_ROOT/.build-app/Yanagi.app"
 if [ "$SYSTEM_WIDE" = true ]; then
   DEST_DIR="/Library/Input Methods"
   OTHER_DIR="$HOME/Library/Input Methods"
@@ -64,22 +54,22 @@ else
   OTHER_DIR="/Library/Input Methods"
   SUDO=""
 fi
-DEST="$DEST_DIR/Nagi.app"
+DEST="$DEST_DIR/Yanagi.app"
 
 # Installing to both locations at once is the one confirmed way to get a
 # pile of duplicate "ひらがな" entries in Input Sources: macOS registers
-# each physical Nagi.app path as its own entry under the same
+# each physical Yanagi.app path as its own entry under the same
 # TISInputSourceID, and — per the reboot note below — nothing prunes the
-# stale one until a full reboot. Warn rather than silently doing it again.
-if [ -d "$OTHER_DIR/Nagi.app" ]; then
-  echo "warning: Nagi.app is also installed at '$OTHER_DIR/Nagi.app'." >&2
+# stale one until the input source list is refreshed.
+if [ -d "$OTHER_DIR/Yanagi.app" ]; then
+  echo "warning: Yanagi.app is also installed at '$OTHER_DIR/Yanagi.app'." >&2
   echo "  Installing to both locations registers duplicate 'ひらがな'" >&2
   echo "  Input Source entries (confirmed after M2). Remove the other" >&2
   echo "  one unless you specifically want both:" >&2
   if [ "$SYSTEM_WIDE" = true ]; then
-    echo "    rm -rf \"$OTHER_DIR/Nagi.app\"" >&2
+    echo "    rm -rf \"$OTHER_DIR/Yanagi.app\"" >&2
   else
-    echo "    sudo rm -rf \"$OTHER_DIR/Nagi.app\"" >&2
+    echo "    sudo rm -rf \"$OTHER_DIR/Yanagi.app\"" >&2
   fi
   echo >&2
 fi
@@ -94,23 +84,13 @@ $SUDO cp -R "$SRC" "$DEST"
 $SUDO xattr -cr "$DEST"
 $SUDO touch "$DEST"
 
-heading "Nagi.app installed to $DEST"
+heading "Yanagi.app installed to $DEST"
 done_step "Built and code-signed"
 done_step "Copied into place"
 
-heading "A few manual steps are still needed (macOS, not Nagi, requires these):"
-echo "  1. Reboot the machine (logging out and back in is NOT enough —"
-echo "     the Text Input Source registry only re-scans on a full boot)."
-echo "  2. System Settings > Keyboard > Input Sources > Edit... > '+'"
-echo "  3. Find 'Nagi' under Japanese and add it. Watch for duplicate"
-echo "     'ひらがな' entries if Google Japanese Input / macSKK etc. are"
-echo "     also installed — check the icon to tell them apart."
-echo "  4. Switch to it from the menu bar Input menu and try typing"
-echo "     'nagi' + Enter in TextEdit — expect 'なぎ'."
-echo
-echo "NagiConverter itself needs no separate registration step (#30) —"
-echo "Nagi.app registers it via SMAppService the first time it actually"
-echo "runs, which step 4 above triggers on its own."
+open "$DEST"
+echo "Set up Mozc Server separately: https://github.com/topazape/mozc-server-macos#readme"
+echo "Log out and back in, then select Yanagi under Japanese in Input Sources."
 if [ "$SYSTEM_WIDE" != true ]; then
   echo
   echo "If it still doesn't show up under Japanese after that, retry with"
@@ -121,9 +101,7 @@ fi
 echo
 echo "${DIM}To reinstall after a code change, rerun this script (uninstall +"
 echo "reinstall isn't automatic — use scripts/uninstall-ime.sh for a clean"
-echo "slate). A reboot is only needed again if the bundle ID or"
-echo "InputMethodConnectionName changed; ordinary code changes are picked"
-echo "up by imklaunchagent on the next launch of Nagi.${RESET}"
+echo "slate). Log out and back in after changing input source identifiers.${RESET}"
 
 # Best-effort convenience: land the user on the right System Settings
 # pane for step 2 above. Not required — silently does nothing if it

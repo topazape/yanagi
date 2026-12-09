@@ -1,0 +1,43 @@
+name: Build Yanagi for macOS
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Prepare build dependencies
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+        run: |
+          test "$(uname -m)" = arm64
+          swift --version
+          brew install protobuf swift-protobuf
+          ./scripts/fetch-mozc-proto.sh
+          ./scripts/fetch-emoji-annotations.sh
+      - name: Build frontend archive
+        run: ./scripts/build-release-zip.sh
+      - name: Verify the archived app
+        run: |
+          check_dir="$(mktemp -d)"
+          trap 'rm -rf "$check_dir"' EXIT
+          ditto -x -k .build-release/Yanagi.zip "$check_dir"
+          app="$check_dir/Yanagi.app"
+          test "$(lipo -archs "$app/Contents/MacOS/Yanagi")" = arm64
+          test "$(plutil -extract CFBundleIdentifier raw "$app/Contents/Info.plist")" = com.topazape.inputmethod.yanagi
+          test ! -d "$app/Contents/Library/LaunchAgents"
+          test -z "$(find "$app" -iname '*Converter.app' -print)"
+          codesign --verify --deep --strict "$app"
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: Yanagi-macos-arm64
+          path: .build-release/Yanagi.zip
+          include-hidden-files: true
+          if-no-files-found: error

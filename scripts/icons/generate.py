@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""generate.py — regenerate Nagi's icon SVG sources (issue #25).
+"""generate.py — regenerate Yanagi's icon SVG sources (issue #25).
 
-Writes scripts/icons/src/app-icon.svg (1024x1024, for Nagi.icns — Dock/
+Writes scripts/icons/src/app-icon.svg (1024x1024, for Yanagi.icns — Dock/
 Finder), scripts/icons/src/badge.svg (256x256, downsampled to 32/16 for
-nagi.tiff — the menu bar / input-source-list icon), and
+yanagi.tiff — the menu bar / input-source-list icon), and
 scripts/icons/src/uninstaller-icon.svg (1024x1024, for
-Uninstall-Nagi.icns — #30 follow-up: same mark and geometry as
-app-icon.svg, desaturated, so "Uninstall Nagi.app" doesn't sit next to
-Nagi.app in the .dmg looking like an unrelated, unbranded utility, but
+Uninstall-Yanagi.icns — #30 follow-up: same mark and geometry as
+app-icon.svg, desaturated, so "Uninstall Yanagi.app" doesn't sit next to
+Yanagi.app in the .dmg looking like an unrelated, unbranded utility, but
 also isn't mistakable for the real app at a glance).
 
 The mark: a sun (the light of the momentary calm that "凪" names — dawn or
@@ -31,7 +31,7 @@ earlier version of this file got that backwards — filled the badge shape
 virtually the whole frame — which the real machine renders as an
 undifferentiated solid-tinted square: the glyph's outline needs to *be*
 alpha, not color, or its shape carries no information after tinting
-(issue #35 follow-up, where nagi.tiff's real-machine appearance was
+(issue #35 follow-up, where yanagi.tiff's real-machine appearance was
 finally checked against this, rather than just checked for visual
 correctness in isolation). Dropping TISIconIsTemplate entirely instead
 (to keep this file's real color, Google 日本語入力-style) was also tried
@@ -42,7 +42,7 @@ no logout needed), the menu bar badge stayed blank regardless of what
 was tried here, for a reason unrelated to color/alpha at all: a changed
 icon for an already-registered Text Input Source only gets picked up by
 the menu bar at the next login (see InputSourceRegistration.swift) —
-relaunching Nagi or toggling other input sources doesn't do it. Confirmed
+relaunching Yanagi or toggling other input sources doesn't do it. Confirmed
 working after a real logout/login, once this alpha-cutout redraw was
 combined with correct HiDPI tagging (scripts/icons/mktiff.swift, replacing
 `tiffutil -cathidpicheck` which never tagged the 2x representation as
@@ -68,7 +68,7 @@ PALE = "#F4ECDE"
 GOLD = "#E7C08A"
 
 # Grayscale variant, used only for uninstaller-icon.svg / Uninstall-
-# Nagi.icns. A luminance-preserving desaturation of the palette above
+# Yanagi.icns. A luminance-preserving desaturation of the palette above
 # (background luma ~25-30) read as "the same dark icon, barely
 # different" next to app-icon.svg's near-black navy at a glance — not
 # distinct enough (#30 follow-up). Deliberately lightened well past
@@ -110,14 +110,14 @@ def app_icon_svg(ink=INK, ink_deep=INK_DEEP, pale=PALE, gold=GOLD):
 def template_icon_svg():
     # For TISIconLabels > CustomIcon (#30 follow-up) — the glyph System
     # Settings' Keyboard > Input Sources list actually renders next to
-    # "ひらがな (Nagi)", which turned out to be a *different* asset from
+    # "ひらがな (Yanagi)", which turned out to be a *different* asset from
     # everything else in this file. tsInputModeMenuIconFileKey /
     # tsInputMethodIconFileKey (badge_svg, below) drive the menu bar
     # Input menu; Kotoeri's own RomajiTyping.app has neither key set at
     # all and still shows its glyph correctly there, which is what
     # exposed this — that list specifically reads TISIconLabels instead,
     # confirmed against /System/Library/Input Methods/AinuIM.app (the
-    # one bundled IME that *does* set it). Without it, Nagi's list row
+    # one bundled IME that *does* set it). Without it, Yanagi's list row
     # falls back to some generic system glyph instead of this mark.
     #
     # Template images are a single flat shape (here: solid black) plus

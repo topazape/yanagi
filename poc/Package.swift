@@ -2,29 +2,29 @@
 import PackageDescription
 
 let package = Package(
-    name: "nagi-poc",
+    name: "yanagi-poc",
     platforms: [
         .macOS(.v13)
     ],
     products: [
-        .executable(name: "nagi-poc", targets: ["NagiPoC"]),
-        .library(name: "NagiMozcIPC", targets: ["NagiMozcIPC"])
+        .executable(name: "yanagi-poc", targets: ["YanagiPoC"]),
+        .library(name: "YanagiMozcIPC", targets: ["YanagiMozcIPC"])
     ],
     dependencies: [
         // SwiftProtobuf: generates Swift types from Mozc's .proto files
         // and provides runtime serialization.
-        .package(url: "https://github.com/apple/swift-protobuf.git", from: "1.26.0")
+        .package(url: "https://github.com/apple/swift-protobuf.git", from: "1.43.0")
     ],
     targets: [
         .executableTarget(
-            name: "NagiPoC",
-            dependencies: ["NagiMozcIPC"]
+            name: "YanagiPoC",
+            dependencies: ["YanagiMozcIPC"]
         ),
         .target(
-            name: "NagiMozcIPC",
+            name: "YanagiMozcIPC",
             dependencies: [
                 .product(name: "SwiftProtobuf", package: "swift-protobuf"),
-                "NagiMozcProto",
+                "YanagiMozcProto",
                 "CMozcMach"
             ]
         ),
@@ -34,7 +34,7 @@ let package = Package(
             name: "CMozcMach"
         ),
         .target(
-            name: "NagiMozcProto",
+            name: "YanagiMozcProto",
             dependencies: [
                 .product(name: "SwiftProtobuf", package: "swift-protobuf")
             ],

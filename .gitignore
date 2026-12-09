@@ -21,11 +21,11 @@ Package.resolved
 # GitHub Releases, not vendored. Formerly a .dmg (.build-dmg/); replaced
 # after real-machine testing found Gatekeeper has no GUI bypass at all
 # for an ad-hoc signed, quarantined app on macOS 15+ — see
-# scripts/install-nagi.sh's header for the full story.
+# scripts/install-yanagi.sh's header for the full story.
 .build-release/
 
 # Vendored Mozc protobufs (regenerated locally)
-poc/Sources/NagiMozcProto/Generated/
+poc/Sources/YanagiMozcProto/Generated/
 poc/.mozc-proto/
 
 # M4: emoji shortcode dictionary (#19), built from CLDR by
@@ -33,10 +33,6 @@ poc/.mozc-proto/
 # Mozc protobufs above.
 .emoji-fetch/
 app/Resources/emoji-shortcodes.json
-
-# M2b: full google/mozc checkout used to build our own mozc_server
-# (Bazel + third_party_cache can grow to several GB) — see issue #9.
-.mozc-build/
 
 # Editors
 .vscode/

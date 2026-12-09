@@ -1,40 +1,36 @@
 #!/usr/bin/env bash
 #
 # fetch-mozc-proto.sh — fetch commands.proto and its transitive dependencies
-# from a pinned google/mozc tag, then regenerate Swift types with
+# from a pinned google/mozc commit, then regenerate Swift types with
 # protoc-gen-swift.
 #
-# Idempotent: rerunning with the same MOZC_TAG produces byte-identical
-# output in poc/Sources/NagiMozcProto/Generated/.
+# Idempotent: rerunning with the same MOZC_SHA produces byte-identical
+# output in poc/Sources/YanagiMozcProto/Generated/.
 #
 # Requires: curl, protoc, protoc-gen-swift (brew install protobuf swift-protobuf)
 
 set -euo pipefail
 
-# Pinned google/mozc tag. Picked at the start of M0 (latest tag on `master`
-# at the time). Bump deliberately — see poc/README.md for why we don't
-# track master.
-MOZC_TAG="3.34.6239"
+MOZC_SHA="2b9916deb8204f121a91e6ddad7bf88f0567d706"
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 POC_DIR="$(cd "$SCRIPT_DIR/.." && pwd)/poc"
 
 # Scratch directory the raw .proto files land in. Not vendored into git —
-# see the "Why not vendor" note in poc/Sources/NagiMozcProto/README.md.
+# see the "Why not vendor" note in poc/Sources/YanagiMozcProto/README.md.
 PROTO_ROOT="$POC_DIR/.mozc-proto"
-OUT_DIR="$POC_DIR/Sources/NagiMozcProto/Generated"
+OUT_DIR="$POC_DIR/Sources/YanagiMozcProto/Generated"
 
-BASE_URL="https://raw.githubusercontent.com/google/mozc/${MOZC_TAG}/src"
+BASE_URL="https://raw.githubusercontent.com/google/mozc/${MOZC_SHA}/src"
 
 # commands.proto's transitive import closure, traced by hand from
-# `import` statements in each file. Re-check this list if MOZC_TAG changes
+# `import` statements in each file. Re-check this list if MOZC_SHA changes
 # and protoc starts complaining about missing imports.
 PROTO_FILES=(
   "protocol/commands.proto"
   "protocol/candidate_window.proto"
   "protocol/config.proto"
   "protocol/engine_builder.proto"
-  "protocol/user_dictionary_storage.proto"
 )
 
 for bin in curl protoc protoc-gen-swift; do
@@ -44,7 +40,7 @@ for bin in curl protoc protoc-gen-swift; do
   fi
 done
 
-echo "Fetching Mozc protos @ ${MOZC_TAG} ..."
+echo "Fetching Mozc protos @ ${MOZC_SHA} ..."
 rm -rf "$PROTO_ROOT"
 mkdir -p "$PROTO_ROOT/protocol"
 

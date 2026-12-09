@@ -3,7 +3,7 @@
 // Used by build-icons.sh (issue #25) instead of a third-party SVG
 // rasterizer: AppKit's NSImage has decoded SVG via ImageIO since macOS 11,
 // so this needs nothing beyond the Swift toolchain already required to
-// build Nagi itself.
+// build Yanagi itself.
 //
 // Usage: swift svg2png.swift <in.svg> <out.png|out.tiff> <pixelSize>
 import AppKit

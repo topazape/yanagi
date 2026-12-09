@@ -1,5 +1,5 @@
 """wave.py — smooth SVG path generation for the "calming wave" mark used in
-Nagi's app icon and mode/menu-bar badge (see generate.py, issue #25).
+Yanagi's app icon and mode/menu-bar badge (see generate.py, issue #25).
 
 A wave is sampled as a plain sine and then fit through a Catmull-Rom ->
 cubic Bezier conversion, which is what keeps it reading as one fluid brush
