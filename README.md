@@ -1,72 +1,40 @@
-<p align="center">
-  <img src="docs/images/icon.png" width="120" height="120" alt="Yanagi icon — a willow branch">
-</p>
+# yanagi
 
-<h1 align="center">yanagi</h1>
+[English](README.en.md)
 
-<p align="center">
-  A modern, lightweight Japanese IME for macOS — the conversion quality you<br>
-  already know, in a new SwiftUI candidate window.
-</p>
+yanagi（Yet Another Nagi）は、nagi をベースにした Apple Silicon Mac（macOS 13 以降）向けの日本語 IME フロントエンドです。SwiftUI の候補ウィンドウを使い、変換は別途インストールした Mozc Server に委ねます。現在はアルファ版です。 [nagi](https://github.com/nv-leo/nagi) · [mozc-server-macos](https://github.com/topazape/mozc-server-macos)
 
-<p align="center">
-  <a href="README-JP.md">🇯🇵 日本語</a> ・ 🇺🇸 English
-</p>
+## 特徴
 
-<p align="center">
-  <img alt="status: alpha" src="https://img.shields.io/badge/status-alpha-lightgrey">
-  <img alt="platform: macOS" src="https://img.shields.io/badge/platform-macOS-black">
-  <img alt="license: Apache 2.0" src="https://img.shields.io/badge/license-Apache%202.0-blue">
-</p>
+- 候補ウィンドウを表示している間も、入力先のアプリで入力を続けられます。 [動作例](docs/images/candidate-window.gif)
+- `:` に続けて英語のキーワードを入力すると絵文字を検索できます。Tab で全絵文字を一覧表示し、最近使った絵文字を候補の先頭に表示します。 [動作例](docs/images/emoji-shortcode.gif)
 
----
+## インストール
 
-yanagi (Yet Another Nagi) is a Japanese input method frontend for Apple Silicon Macs, forked from [nagi](https://github.com/nv-leo/nagi). It uses a native SwiftUI candidate window and delegates conversion to a separately installed [mozc-server-macos](https://github.com/topazape/mozc-server-macos).
+1. Homebrew で Mozc Server をインストールし、ログインユーザーでサービスを登録します。 [サーバーのセットアップ手順](https://github.com/topazape/mozc-server-macos#readme)
+2. Yanagi をビルドしてインストールします。 [ソースからのビルド・インストール手順](app/README-JP.md#ビルドとインストール)
+3. ログアウトしてログインし直し、入力ソースから「ひらがな (Yanagi)」を選びます。
 
-## Features
+## ユーザー辞書
 
-- **A candidate window that never steals focus** — it's a non-activating
-  panel, so the app you're typing into keeps input focus throughout
-  conversion.
+Mozc の既存ユーザー辞書は変換に使われます。現行のサーバーで従来の辞書登録用 IPC が廃止されたため、Yanagi の辞書タブでは編集を一時休止しています。
 
-  ![Converting text in the candidate window](docs/images/candidate-window.gif)
+## アンインストール
 
-- **`:`-triggered emoji shortcode search** — Slack/GitHub-style: type `:`
-  followed by an English keyword to search emoji. Tab browses the full
-  emoji list, and recently-used emoji surface first. Mozc's OSS build has
-  no shortcode search of its own.
+「Uninstall Yanagi.app」または `scripts/uninstall-ime.sh` で Yanagi を削除できます。外部の Mozc Server とユーザー辞書、学習データは保持されます。 [アンインストール手順](app/README-JP.md#アンインストール)
 
-  ![Emoji shortcode search](docs/images/emoji-shortcode.gif)
+## パフォーマンス目標
 
-## Install
+- キー入力から候補ウィンドウの描画まで、目標 16 ms 以内、上限 50 ms。
+- アプリと外部 Mozc Server の常駐メモリは通常 150 MB 以下。
+- ログイン後の最初のキー入力から初回描画まで 300 ms 以内。
 
-1. Follow the [mozc-server-macos README](https://github.com/topazape/mozc-server-macos#readme) to install the server with Homebrew and register the service as the logged-in user.
-2. Follow the [source build and installation instructions](app/README.md) to install and launch Yanagi.
-3. Log out and back in, then select “ひらがな (Yanagi)” in Input Sources.
+## 開発
 
-## User dictionary
+- [アーキテクチャ](docs/architecture.md)
+- [ロードマップ](docs/roadmap.md)
+- [Swift IPC の検証](poc/README.md)
 
-Mozc uses its existing user dictionary during conversion. Editing is temporarily unavailable in Yanagi's dictionary tab because the current server removed the dictionary import IPC command.
+## ライセンス
 
-## Uninstall
-
-Use “Uninstall Yanagi.app” or `scripts/uninstall-ime.sh` to remove Yanagi. The external Mozc service, dictionary and learning data stay in place. See the [app README](app/README.md) for details.
-
-## Performance targets
-
-- Key → candidate window paint: **≤ 16 ms** (1 frame) as the goal, **≤ 50 ms**
-  as the hard cap.
-- Resident memory (app + external Mozc server): **≤ 150 MB** typical.
-- Cold start (first key after login): **≤ 300 ms** to first paint.
-
-These are targets, not promises. They exist so we notice when a design choice
-puts them at risk.
-
-
-## Development
-
-[Architecture](docs/architecture.md) · [Roadmap](docs/roadmap.md) · [Swift IPC verification](poc/README.md)
-
-## License
-
-Apache License 2.0. See [LICENSE](LICENSE). Yanagi retains the copyright and credits of [nagi](https://github.com/nv-leo/nagi). Mozc-derived code remains subject to [Mozc’s BSD 3-Clause license](LICENSE-Mozc).
+Apache License 2.0。nagi の著作権表示とクレジットを継承します。Mozc 由来のコードは BSD 3-Clause ライセンスに従います。 [LICENSE](LICENSE) · [LICENSE-Mozc](LICENSE-Mozc) · [nagi](https://github.com/nv-leo/nagi)
