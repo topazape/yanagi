@@ -38,23 +38,23 @@ struct SettingsView: View {
 
     var body: some View {
         Form {
-            Section("候補ウィンドウ") {
+            Section("Candidate Window") {
                 Slider(
                     value: $settings.candidateFontSize,
                     in: YanagiSettings.candidateFontSizeRange,
                     step: 1
                 ) {
-                    Text("候補フォントサイズ")
+                    Text("Candidate font size")
                 } minimumValueLabel: {
-                    Text("小")
+                    Text("Small")
                 } maximumValueLabel: {
-                    Text("大")
+                    Text("Large")
                 }
                 Text("\(Int(settings.candidateFontSize)) pt")
                     .foregroundStyle(.secondary)
             }
 
-            Section("変換") {
+            Section("Conversion") {
                 if let mozcConfig {
                     // Toggle descriptions use a short noun-phrase label
                     // plus a gray caption underneath, matching how System
@@ -65,43 +65,43 @@ struct SettingsView: View {
                     // that follows it.
                     Toggle(isOn: incognitoModeBinding) {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("学習を無効化する")
-                            Text("シークレットモード——変換履歴・入力予測の学習を保存しない")
+                            Text("Disable learning")
+                            Text("Incognito mode prevents Mozc from saving conversion and prediction history.")
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         }
                     }
-                    Picker("変換履歴の学習", selection: historyLearningLevelBinding) {
-                        Text("学習する").tag(Mozc_Config_Config.HistoryLearningLevel.defaultHistory)
-                        Text("固定（追加学習しない）").tag(Mozc_Config_Config.HistoryLearningLevel.readOnly)
-                        Text("学習しない").tag(Mozc_Config_Config.HistoryLearningLevel.noHistory)
+                    Picker("Conversion history", selection: historyLearningLevelBinding) {
+                        Text("Learn from input").tag(Mozc_Config_Config.HistoryLearningLevel.defaultHistory)
+                        Text("Use existing history only").tag(Mozc_Config_Config.HistoryLearningLevel.readOnly)
+                        Text("Disable history").tag(Mozc_Config_Config.HistoryLearningLevel.noHistory)
                     }
                     Toggle(isOn: useTypingCorrectionBinding) {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("入力補正を使う")
-                            Text("タイプミスを自動修正する")
+                            Text("Enable typing correction")
+                            Text("Automatically correct typing errors")
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         }
                     }
                     Stepper(value: suggestionsSizeBinding, in: Self.suggestionsSizeRange) {
-                        Text("候補の最大表示数: \(mozcConfig.suggestionsSize)")
+                        Text("Maximum candidates: \(mozcConfig.suggestionsSize)")
                     }
                 } else {
-                    Text("mozc の設定を取得しています…")
+                    Text("Loading Mozc settings…")
                         .foregroundStyle(.secondary)
                 }
             }
 
-            Section("履歴") {
-                Button("最近使った絵文字をリセット") {
+            Section("History") {
+                Button("Clear recent emoji") {
                     RecentEmojiStore.shared.clear()
-                    statusMessage = "最近使った絵文字をリセットしました。"
+                    statusMessage = "Recent emoji cleared."
                 }
-                Button("変換履歴と入力予測の学習をリセット") {
+                Button("Clear conversion and prediction history") {
                     resetMozcHistory()
                 }
-                Text("接続先の Mozc が管理する共有の学習データが対象です。")
+                Text("This clears the shared learning data on the connected Mozc Server.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
@@ -122,7 +122,7 @@ struct SettingsView: View {
         do {
             mozcConfig = try await MozcBridge.getConfig()
         } catch {
-            statusMessage = "Mozc の設定を取得できません。Mozc Server の起動状態を `brew services info mozc-server-macos` で確認してください。 (\(error))"
+            statusMessage = "Could not load Mozc settings. Check the server with `brew services info mozc-server-macos`. (\(error))"
         }
     }
 
@@ -135,7 +135,7 @@ struct SettingsView: View {
                 try await MozcBridge.updateConfig(mutate)
                 statusMessage = nil
             } catch {
-                statusMessage = "設定の反映に失敗しました: \(error)"
+                statusMessage = "Could not apply settings: \(error)"
             }
         }
     }
@@ -179,9 +179,9 @@ struct SettingsView: View {
             do {
                 try await MozcBridge.clearUserHistory()
                 try await MozcBridge.clearUserPrediction()
-                statusMessage = "変換履歴と入力予測の学習をリセットしました。"
+                statusMessage = "Conversion and prediction history cleared."
             } catch {
-                statusMessage = "リセットに失敗しました: \(error)"
+                statusMessage = "Could not clear history: \(error)"
             }
         }
     }

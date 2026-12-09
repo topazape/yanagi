@@ -9,7 +9,7 @@
 --
 -- Goes one step further than uninstall-ime.sh: after removing the
 -- files, it also runs the bundled yanagi-tis-disable helper (see
--- scripts/build-uninstaller.sh) to clear the named "ひらがな (Yanagi)"
+-- scripts/build-uninstaller.sh) to clear the named "Hiragana (Yanagi)"
 -- Input Sources entry immediately, instead of leaving that as a manual
 -- "select it, click −" step. Confirmed working (#30 follow-up) — the
 -- entry itself is gone as soon as System Settings' Keyboard pane is
@@ -36,13 +36,13 @@ set systemAppExists to (do shell script "test -d " & quoted form of systemApp & 
 set userAppExists to (do shell script "test -d " & quoted form of userApp & " && echo yes || echo no") is "yes"
 
 if not systemAppExists and not userAppExists then
-	display dialog "Yanagi.app が見つかりませんでした。既にアンインストール済みかもしれません。" buttons {"OK"} default button "OK" with icon note
+	display dialog "Yanagi.app could not be found. It may already have been uninstalled." buttons {"OK"} default button "OK" with icon note
 	return
 end if
 
-set userChoice to button returned of (display dialog "Yanagi をアンインストールします。よろしいですか？" buttons {"キャンセル", "アンインストール"} default button "アンインストール" cancel button "キャンセル" with icon caution)
+set userChoice to button returned of (display dialog "Uninstall Yanagi?" buttons {"Cancel", "Uninstall"} default button "Uninstall" cancel button "Cancel" with icon caution)
 
-if userChoice is "アンインストール" then
+if userChoice is "Uninstall" then
 	do shell script "pkill -f '/Yanagi[.]app/Contents/MacOS/Yanagi([[:space:]]|$)' >/dev/null 2>&1; exit 0"
 	if systemAppExists then
 		do shell script "rm -rf " & quoted form of systemApp with administrator privileges
@@ -66,7 +66,7 @@ if userChoice is "アンインストール" then
 	-- touch (#32 follow-up).
 	do shell script "defaults delete com.topazape.inputmethod.yanagi FirstRunLogoutPromptShown >/dev/null 2>&1; exit 0"
 
-	set restartChoice to button returned of (display dialog "Yanagi をアンインストールしました。" & return & return & "「日本語」の入力ソース一覧に空欄の行が残ることがあります。実害はありません。ただし、完全に消すには再起動が必要です（今すぐでなくても構いません）。" buttons {"後で", "今すぐ再起動"} default button "後で" with icon note)
+	set restartChoice to button returned of (display dialog "Yanagi has been uninstalled." & return & return & "A blank entry may remain in the Japanese input source list until the next restart. You can restart later." buttons {"Later", "Restart Now"} default button "Later" with icon note)
 
 	-- Finally, remove the uninstaller itself — otherwise it lives
 	-- forever wherever it was dragged (typically /Applications, #33
@@ -79,7 +79,7 @@ if userChoice is "アンインストール" then
 	-- already-loaded pages regardless.
 	do shell script "rm -rf " & quoted form of (POSIX path of (path to me))
 
-	if restartChoice is "今すぐ再起動" then
+	if restartChoice is "Restart Now" then
 		tell application "System Events" to restart
 	end if
 end if

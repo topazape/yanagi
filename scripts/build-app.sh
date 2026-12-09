@@ -4,7 +4,7 @@
 #
 # No Xcode project: `swift build` produces a plain Mach-O executable, and
 # this script wraps it into a standard app bundle by hand (Contents/MacOS,
-# Contents/Info.plist, ad-hoc codesign). See app/README.md for why.
+# Contents/Info.plist, ad-hoc codesign). See README.md for why.
 #
 # Debugging "installs fine, never appears in Input Sources" here took
 # weeks. Two confirmed, reproducible requirements (both silent — no

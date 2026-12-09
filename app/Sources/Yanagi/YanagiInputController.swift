@@ -359,13 +359,13 @@ final class YanagiInputController: IMKInputController {
     override func menu() -> NSMenu! {
         let menu = NSMenu()
         menu.addItem(
-            withTitle: "環境設定…",
+            withTitle: "Settings…",
             action: #selector(showSettings),
             keyEquivalent: ""
         )
         if sessionID == nil, connectionFailed {
             menu.addItem(
-                withTitle: "Mozc Server に接続できません。セットアップを確認…",
+                withTitle: "Cannot connect to Mozc Server. Check setup…",
                 action: #selector(showMozcSetup),
                 keyEquivalent: ""
             )

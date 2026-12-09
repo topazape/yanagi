@@ -93,7 +93,7 @@ DISABLE_HELPER="$HELPER_DIR/yanagi-tis-disable"
 if swiftc -O -o "$DISABLE_HELPER" "$SCRIPT_DIR/dmg/yanagi-tis-disable.swift" 2>/dev/null; then
   "$DISABLE_HELPER" || true
 else
-  echo "  (skipped — swiftc unavailable; 'ひらがな (Yanagi)' may linger in" >&2
+  echo "  (skipped — swiftc unavailable; 'Hiragana (Yanagi)' may linger in" >&2
   echo "  System Settings > Keyboard > Input Sources, non-switchable-to." >&2
   echo "  Clear it by hand there with '−', no reboot needed.)" >&2
 fi

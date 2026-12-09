@@ -16,8 +16,7 @@ let package = Package(
         .systemLibrary(name: "CMozcMach"),
         .target(
             name: "YanagiMozcProto",
-            dependencies: [.product(name: "SwiftProtobuf", package: "swift-protobuf")],
-            exclude: ["README.md"]
+            dependencies: [.product(name: "SwiftProtobuf", package: "swift-protobuf")]
         )
     ]
 )

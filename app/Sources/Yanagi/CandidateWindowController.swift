@@ -115,9 +115,9 @@ final class CandidateWindowController {
 
         var announcement = candidate.text
         if isSubCandidateContext {
-            announcement = "サブ候補: " + announcement
+            announcement = "Additional candidate: " + announcement
         } else if hasSubmenu {
-            announcement += "、右矢印キーでさらに選択肢"
+            announcement += ", press the Right Arrow key for more options"
         }
         NSAccessibility.post(
             element: panel,

@@ -16,8 +16,7 @@ MOZC_SHA="2b9916deb8204f121a91e6ddad7bf88f0567d706"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 APP_DIR="$(cd "$SCRIPT_DIR/.." && pwd)/app"
 
-# Scratch directory the raw .proto files land in. Not vendored into git —
-# see app/Sources/YanagiMozcProto/README.md.
+# Cache the upstream schemas separately from the generated Swift sources.
 PROTO_ROOT="$APP_DIR/.mozc-proto"
 OUT_DIR="$APP_DIR/Sources/YanagiMozcProto/Generated"
 

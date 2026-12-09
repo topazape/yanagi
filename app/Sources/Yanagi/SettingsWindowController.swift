@@ -25,7 +25,7 @@ final class SettingsWindowController: NSWindowController {
             backing: .buffered,
             defer: false
         )
-        window.title = "Yanagi の設定"
+        window.title = "Yanagi Settings"
         // Pairs with SettingsRootView's own `.frame(minWidth:minHeight:
         // ...)` — keeps SwiftUI's layout from breaking if the window
         // itself gets dragged smaller first.
