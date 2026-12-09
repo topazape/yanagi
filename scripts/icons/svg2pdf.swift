@@ -4,8 +4,7 @@
 // Companion to svg2png.swift, same AppKit-SVG-decoder approach, but
 // drawing into a CGContext-backed PDF page instead of a bitmap: needed
 // for TISIconLabels > CustomIcon (the glyph System Settings' Input
-// Sources list actually uses — see generate.py's template_icon_svg()
-// docstring for why this exists at all).
+// Sources list actually uses — see generate.py's template_icon()).
 //
 // Usage: swift svg2pdf.swift <in.svg> <out.pdf> <pointSize>
 import AppKit

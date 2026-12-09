@@ -2,20 +2,19 @@
 #
 # build-icons.sh — regenerate Yanagi's app icon (Yanagi.icns), mode/menu-bar
 # badge (yanagi.tiff), uninstaller icon (Uninstall-Yanagi.icns), and Input
-# Sources list glyph (Yanagi-template.pdf) into app/Resources/icons/, from
-# the SVG sources under scripts/icons/src/ (see scripts/icons/generate.py,
-# issue #25 and its #30 follow-up).
+# Sources list glyph (Yanagi-template.pdf) into app/Resources/icons/.
+# Also render docs/images/icon.png from the same SVG sources.
 #
 # Rasterizes via scripts/icons/svg2png.swift / svg2pdf.swift (AppKit's SVG
 # decoder — no third-party dependency), then assembles the platform
 # formats with the same system tools Apple's own icon pipeline uses:
 #   - iconutil -c icns   for the Dock/Finder .icns (from an .iconset dir)
-#   - tiffutil -cathidpicheck   for the multi-representation 1x/2x TIFF,
+#   - mktiff.swift   for the multi-representation 1x/2x TIFF,
 #     matching the format of Apple's own IME mode icons (confirmed against
 #     /System/Library/Input Methods/JapaneseIM-RomajiTyping.app's
 #     Hiragana.tiff and AinuIM.app's Ainu.tiff).
 #   - a single-page PDF for Yanagi-template.pdf, matching AinuIM.app's own
-#     Ainu@2x.pdf — see generate.py's template_icon_svg() for why this
+#     Ainu@2x.pdf — see generate.py's template_icon() for why this
 #     exists as a separate asset at all.
 #
 # Only needs to be re-run after editing scripts/icons/generate.py (design
@@ -62,7 +61,7 @@ for spec in "${ICONSET_SPECS[@]}"; do
 done
 iconutil -c icns "$ICONSET" -o "$WORK_DIR/Yanagi.icns"
 
-echo "Rendering Uninstall-Yanagi.icns (#30 follow-up, desaturated variant for the .dmg's uninstaller)..."
+echo "Rendering Uninstall-Yanagi.icns..."
 UNINSTALLER_ICONSET="$WORK_DIR/Uninstall-Yanagi.iconset"
 mkdir -p "$UNINSTALLER_ICONSET"
 for spec in "${ICONSET_SPECS[@]}"; do
@@ -72,7 +71,7 @@ for spec in "${ICONSET_SPECS[@]}"; do
 done
 iconutil -c icns "$UNINSTALLER_ICONSET" -o "$WORK_DIR/Uninstall-Yanagi.icns"
 
-echo "Rendering yanagi.tiff (menu bar / input-source list, 1x + 2x of a 16pt icon)..."
+echo "Rendering yanagi.tiff (menu bar Input menu, 1x + 2x of a 16pt icon)..."
 rasterize "$ICONS_DIR/src/badge.svg" "$WORK_DIR/badge-16.tiff" 16
 rasterize "$ICONS_DIR/src/badge.svg" "$WORK_DIR/badge-32.tiff" 32
 # mktiff.swift, not `tiffutil -cathidpicheck` — the latter concatenates
@@ -84,14 +83,19 @@ swift "$ICONS_DIR/mktiff.swift" "$WORK_DIR/yanagi.tiff" 16 "$WORK_DIR/badge-16.t
 echo "Rendering Yanagi-template.pdf (TISIconLabels > CustomIcon — the glyph System Settings' Input Sources list itself uses, #30 follow-up)..."
 swift "$ICONS_DIR/svg2pdf.swift" "$ICONS_DIR/src/template-icon.svg" "$WORK_DIR/Yanagi-template.pdf" 32
 
+echo "Rendering the README icon..."
+rasterize "$ICONS_DIR/src/app-icon.svg" "$WORK_DIR/icon.png" 512
+
 mkdir -p "$DEST_DIR"
 cp "$WORK_DIR/Yanagi.icns" "$DEST_DIR/Yanagi.icns"
 cp "$WORK_DIR/Uninstall-Yanagi.icns" "$DEST_DIR/Uninstall-Yanagi.icns"
 cp "$WORK_DIR/yanagi.tiff" "$DEST_DIR/yanagi.tiff"
 cp "$WORK_DIR/Yanagi-template.pdf" "$DEST_DIR/Yanagi-template.pdf"
+cp "$WORK_DIR/icon.png" "$REPO_ROOT/docs/images/icon.png"
 
 echo "Done:"
 echo "  $DEST_DIR/Yanagi.icns"
 echo "  $DEST_DIR/Uninstall-Yanagi.icns"
 echo "  $DEST_DIR/yanagi.tiff"
 echo "  $DEST_DIR/Yanagi-template.pdf"
+echo "  $REPO_ROOT/docs/images/icon.png"

@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/images/icon.png" width="120" height="120" alt="Yanagi icon — a sun over two calming waves">
+  <img src="docs/images/icon.png" width="120" height="120" alt="Yanagi icon — a willow branch">
 </p>
 
 <h1 align="center">yanagi</h1>
