@@ -27,19 +27,29 @@ enum MozcKeyEventMapping {
         static let upArrow: UInt16 = 0x7E
     }
 
-    /// Returns `nil` for events that shouldn't reach Mozc at all — held
-    /// Command/Control/Option (application shortcuts, not IME input) or
-    /// anything that isn't a single special key or a printable ASCII
-    /// character. `YanagiInputController` treats `nil` the same way M1 did:
-    /// let the app handle the event normally.
-    static func keyEvent(for event: NSEvent) -> Mozc_Commands_KeyEvent? {
-        guard event.modifierFlags.intersection([.command, .control, .option]).isEmpty else {
-            return nil
-        }
-
+    /// Returns nil for shortcuts that should reach the host application.
+    static func keyEvent(for event: NSEvent, isConverting: Bool) -> Mozc_Commands_KeyEvent? {
+        let modifiers = event.modifierFlags.intersection([.command, .control, .option, .shift])
+        guard modifiers.intersection([.command, .option]).isEmpty else { return nil }
         var keyEvent = Mozc_Commands_KeyEvent()
 
+        if modifiers.contains(.control) {
+            guard isConverting, modifiers == .control else { return nil }
+            // The built-in maps agree on Space and Up during conversion.
+            // Sending Ctrl-N verbatim can commit a segment under MS-IME or ATOK.
+            switch event.charactersIgnoringModifiers?.lowercased() {
+            case "n": keyEvent.specialKey = .space
+            case "p": keyEvent.specialKey = .up
+            default: return nil
+            }
+            return keyEvent
+        }
+
         if let special = specialKey(for: event.keyCode) {
+            if modifiers.contains(.shift), special == .left || special == .right {
+                guard isConverting else { return nil }
+                keyEvent.modifierKeys = [.shift]
+            }
             keyEvent.specialKey = special
             return keyEvent
         }

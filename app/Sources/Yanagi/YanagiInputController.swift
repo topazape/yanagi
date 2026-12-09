@@ -169,7 +169,12 @@ final class YanagiInputController: IMKInputController {
     override func handle(_ event: NSEvent!, client sender: Any!) -> Bool {
         guard let event, event.type == .keyDown else { return false }
         guard let client = sender as? IMKTextInput else { return false }
-        guard let keyEvent = MozcKeyEventMapping.keyEvent(for: event) else { return false }
+        // Mozc highlights the active segment during conversion and while
+        // navigating predictions. Unselected suggestions have no highlight.
+        let isConverting = lastOutput?.preedit.hasHighlightedPosition == true
+        guard let keyEvent = MozcKeyEventMapping.keyEvent(for: event, isConverting: isConverting) else {
+            return false
+        }
         guard let sessionID else {
             connectIfNeeded()
             return false
@@ -197,7 +202,7 @@ final class YanagiInputController: IMKInputController {
             case .enter:
                 commitSubCandidate(session: sessionID, client: client, deadline: deadline)
                 return true
-            case .left, .escape:
+            case .left where keyEvent.modifierKeys.isEmpty, .escape:
                 exitSubCandidateMode(client: client)
                 return true
             default:
@@ -210,8 +215,10 @@ final class YanagiInputController: IMKInputController {
                 subCandidateFocusedIndex = nil
                 subCandidateParentOutput = nil
             }
-        } else if keyEvent.specialKey == .right,
+        } else if keyEvent.specialKey == .right, keyEvent.modifierKeys.isEmpty,
             let lastOutput,
+            // Give Mozc the arrow if there is another segment to the right.
+            !isConverting || lastOutput.preedit.segment.last?.annotation == .highlight,
             lastOutput.candidateWindow.hasFocusedIndex,
             lastOutput.candidateWindow.hasSubCandidateWindow
         {
@@ -248,8 +255,11 @@ final class YanagiInputController: IMKInputController {
         //
         // repeatedFocusStreak gates *when* that kicks in — see its own
         // doc comment for why the very first repeat must not trigger it.
+        let isCandidateNavigation = [.space, .up, .down].contains(keyEvent.specialKey)
         let initialFocusedIndex = output.candidateWindow.hasFocusedIndex ? output.candidateWindow.focusedIndex : nil
-        if output.hasCandidateWindow, initialFocusedIndex != nil, initialFocusedIndex == lastFocusedIndex {
+        if isCandidateNavigation, output.hasCandidateWindow,
+            initialFocusedIndex != nil, initialFocusedIndex == lastFocusedIndex
+        {
             // The stalled candidate itself has further variants ("その
             // ほかの文字種" and similar, e.g. half/full-width) — the
             // repeat press isn't dead input to wait out, there's
