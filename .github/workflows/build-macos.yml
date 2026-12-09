@@ -9,7 +9,7 @@ permissions:
 
 jobs:
   build:
-    runs-on: macos-15
+    runs-on: macos-15-intel
     env:
       DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
     timeout-minutes: 30
@@ -19,7 +19,6 @@ jobs:
         env:
           HOMEBREW_NO_AUTO_UPDATE: "1"
         run: |
-          test "$(uname -m)" = arm64
           swift --version
           brew install protobuf swift-protobuf
           ./scripts/fetch-mozc-proto.sh
@@ -34,6 +33,9 @@ jobs:
           app="$check_dir/Yanagi.app"
           test "$(lipo -archs "$app/Contents/MacOS/Yanagi")" = arm64
           test "$(plutil -extract CFBundleIdentifier raw "$app/Contents/Info.plist")" = com.topazape.inputmethod.yanagi
+          uninstaller="$app/Contents/Resources/Uninstall Yanagi.app"
+          lipo "$uninstaller/Contents/MacOS/applet" -verify_arch arm64
+          test "$(lipo -archs "$uninstaller/Contents/Resources/yanagi-tis-disable")" = arm64
           test ! -d "$app/Contents/Library/LaunchAgents"
           test -z "$(find "$app" -iname '*Converter.app' -print)"
           codesign --verify --deep --strict "$app"

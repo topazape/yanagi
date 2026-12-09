@@ -50,7 +50,7 @@ rm -f "$OUT_APP/Contents/Resources/Assets.car"
 # can't call CoreFoundation preference APIs directly, so it shells out to
 # this instead. Built into Contents/Resources/, which osacompile's app
 # template already provides.
-swiftc -O -o "$OUT_APP/Contents/Resources/yanagi-tis-disable" "$SCRIPT_DIR/dmg/yanagi-tis-disable.swift"
+swiftc -target arm64-apple-macosx13.0 -O -o "$OUT_APP/Contents/Resources/yanagi-tis-disable" "$SCRIPT_DIR/dmg/yanagi-tis-disable.swift"
 
 # Re-sign: osacompile ad-hoc-signs the bundle it emits, but the icon
 # swap and yanagi-tis-disable addition above change bundle contents after
