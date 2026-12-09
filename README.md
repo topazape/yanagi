@@ -2,7 +2,7 @@
 
 [English](README.en.md)
 
-Yanagi は Apple Silicon Mac（macOS 13 以降）向けの日本語入力アプリです。入力した読みを Mozc Server に送り、返ってきた変換候補を表示します。現在はアルファ版です。
+Yanagi は Apple Silicon Mac（macOS 13 以降）向けの日本語入力アプリです。入力した読みを Mozc Server に送り、返ってきた変換候補を表示します。
 
 ## 入力と変換
 

@@ -2,7 +2,7 @@
 
 [日本語](README.md)
 
-Yanagi is a Japanese input method for Apple Silicon Macs running macOS 13 or later. It sends readings to Mozc Server and displays the conversion candidates it receives. Yanagi is currently in alpha.
+Yanagi is a Japanese input method for Apple Silicon Macs running macOS 13 or later. It sends readings to Mozc Server and displays the conversion candidates it receives.
 
 ## Typing and conversion
 

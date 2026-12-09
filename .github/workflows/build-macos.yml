@@ -39,8 +39,7 @@ jobs:
           test "$(plutil -extract CFBundleVersion raw "$app/Contents/Info.plist")" = "$YANAGI_BUILD_NUMBER"
           if [[ "$GITHUB_REF_TYPE" == tag ]]; then
             version="$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")"
-            [[ "$GITHUB_REF_NAME" =~ ^v([0-9]+[.][0-9]+[.][0-9]+)(-[0-9A-Za-z]+([.-][0-9A-Za-z]+)*)?$ ]]
-            test "${BASH_REMATCH[1]}" = "$version"
+            test "$GITHUB_REF_NAME" = "v$version"
           fi
           uninstaller="$app/Contents/Resources/Uninstall Yanagi.app"
           lipo "$uninstaller/Contents/MacOS/applet" -verify_arch arm64
@@ -70,8 +69,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           sha256sum Yanagi.zip > SHA256SUMS
-          flags=()
-          if [[ "$GITHUB_REF_NAME" == *-* ]]; then
-            flags+=(--prerelease)
-          fi
-          gh release create "$GITHUB_REF_NAME" Yanagi.zip SHA256SUMS --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes "${flags[@]}"
+          gh release create "$GITHUB_REF_NAME" Yanagi.zip SHA256SUMS --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes
