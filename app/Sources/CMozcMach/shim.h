@@ -6,8 +6,7 @@
 // domain socket. src/ipc/{unix_ipc.cc,mach_ipc.cc} in google/mozc show
 // unix_ipc.cc is compiled only under `#if defined(__linux__)`; the mac
 // build always uses mach_ipc.cc, which talks to a launchd-registered Mach
-// bootstrap service via bootstrap_look_up() + raw mach_msg(). See
-// poc/README.md, "Surprises" section, for the write-up.
+// bootstrap service via bootstrap_look_up() + raw mach_msg().
 //
 // The message-shape structs (yanagi_mach_ipc_send_message_t /
 // yanagi_mach_ipc_receive_message_t below) are defined in C rather than

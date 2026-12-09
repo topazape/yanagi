@@ -1,8 +1,7 @@
 // MozcClient — thin Swift wrapper over Mozc's IPC.
 //
 // M0 finding: on macOS this is Mach IPC, not a Unix domain socket — see
-// MozcClient+MachIPC.swift for the transport and poc/README.md for the
-// write-up. This file owns the session/conversion protocol on top of it.
+// MozcClient+MachIPC.swift for the transport. This file owns the session/conversion protocol on top of it.
 
 import Foundation
 import YanagiMozcProto

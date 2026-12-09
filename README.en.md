@@ -6,8 +6,8 @@ Yanagi is a Japanese input method for Apple Silicon Macs running macOS 13 or lat
 
 ## Typing and conversion
 
-- Choose candidates while keeping keyboard focus in the app you are typing in. You can adjust the candidate font size in settings. [Candidate window demo](docs/images/candidate-window.gif)
-- Type `:` followed by an English keyword to search for emoji. Press Tab immediately after `:` to browse the full list, with recently used emoji first. [Emoji demo](docs/images/emoji-shortcode.gif)
+- Choose candidates while keeping keyboard focus in the app you are typing in. You can adjust the candidate font size in settings.
+- Type `:` followed by an English keyword to search for emoji. Press Tab immediately after `:` to browse the full list, with recently used emoji first.
 
 ## Install
 
@@ -38,9 +38,6 @@ Use “Uninstall Yanagi.app” or `scripts/uninstall-ime.sh` to remove Yanagi. T
 
 - [Build from source](app/README.md)
 
-- [Architecture](docs/architecture.md)
-- [Roadmap](docs/roadmap.md)
-- [Swift IPC verification](poc/README.md)
 
 ## License
 

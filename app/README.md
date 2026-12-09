@@ -23,4 +23,4 @@ Open `/Applications/Uninstall Yanagi.app` or run `./scripts/uninstall-ime.sh` fr
 
 ## Verify conversion
 
-Use the [Swift IPC check](../poc/README.md) to verify basic conversion and a known entry in your existing Mozc user dictionary. In Yanagi, check preedit, candidate selection, commit and cancel in TextEdit, plus emoji shortcode search and input-source switching.
+In TextEdit, select “ひらがな (Yanagi)”, type a reading and press Space to convert it. Try a known entry from your Mozc user dictionary. In Yanagi, check preedit, candidate selection, commit and cancel in TextEdit, plus emoji shortcode search and input-source switching.

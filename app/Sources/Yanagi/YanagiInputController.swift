@@ -2,8 +2,7 @@
 //
 // M1 held its own romaji buffer and a local RomajiConverter table with no
 // real conversion. M2 drops both: every key event is forwarded to
-// mozc_server as-is (via MozcBridge/MozcClient, see docs/architecture.md
-// "Mozc IPC") and this class only renders whatever `Output` comes back —
+// mozc_server as-is (via MozcBridge/MozcClient) and this class only renders whatever `Output` comes back —
 // committed text via `insertText`, preedit via `setMarkedText`, and
 // candidates via CandidateWindowController. mozc_server's own session
 // state machine already implements what Space / arrow keys / Enter /
@@ -910,7 +909,7 @@ final class YanagiInputController: IMKInputController {
     /// Caret geometry in screen coordinates, per
     /// `IMKTextInput.attributes(forCharacterIndex:lineHeightRectangle:)`
     /// — the only documented way to place a candidate window under the
-    /// caret across arbitrary target apps (docs/architecture.md).
+    /// caret across arbitrary target apps.
     private func caretRect(client: IMKTextInput) -> NSRect {
         var lineRect = NSRect.zero
         _ = client.attributes(forCharacterIndex: 0, lineHeightRectangle: &lineRect)

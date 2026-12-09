@@ -12,8 +12,7 @@
 // protobuf bytes over `mach_msg` using an out-of-line (OOL) descriptor.
 //
 // This file mirrors `IPCClient::Call()` in src/ipc/mach_ipc.cc as closely
-// as reasonable in Swift. See poc/README.md, "Surprises", for the write-up
-// aimed at whoever picks up M1/M2.
+// as reasonable in Swift.
 //
 // IMPORTANT — why the mach_msg calls below go through
 // `withUnsafeMutableBytes(of:)` on the *whole* message struct instead of
@@ -30,8 +29,7 @@
 // returned nil/0, because the compiler treated those fields as unchanged.
 // Taking mutable bytes over the entire struct (not just `.header`) tells
 // Swift the whole region may have changed, so it re-reads from memory
-// instead of trusting stale values. Worth its own paragraph in
-// poc/README.md for whoever hits this next.
+// instead of trusting stale values.
 //
 // Verify note: `mach_msg_ool_descriptor_t`'s LP64 layout also isn't what a
 // first read of mach_ipc.cc suggests — on 64-bit it's
