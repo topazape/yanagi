@@ -16,17 +16,12 @@ DerivedData/
 .swiftpm/
 Package.resolved
 
-# M4: ad-hoc signed .zip release output (scripts/build-release-zip.sh,
-# #25/#30 install/uninstall follow-up) — built locally / attached to
-# GitHub Releases, not vendored. Formerly a .dmg (.build-dmg/); replaced
-# after real-machine testing found Gatekeeper has no GUI bypass at all
-# for an ad-hoc signed, quarantined app on macOS 15+ — see
-# scripts/install-yanagi.sh's header for the full story.
+# Release ZIP output
 .build-release/
 
 # Vendored Mozc protobufs (regenerated locally)
-poc/Sources/YanagiMozcProto/Generated/
-poc/.mozc-proto/
+app/Sources/YanagiMozcProto/Generated/
+app/.mozc-proto/
 
 # M4: emoji shortcode dictionary (#19), built from CLDR by
 # scripts/fetch-emoji-annotations.sh — not vendored, same policy as the

@@ -262,7 +262,7 @@ struct CandidateListView: View {
         // setting for Rotor-based exploration and consistency with how
         // any other selectable list should describe itself.
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(candidate.id + 1). \(candidate.text)" + (candidate.hasSubCandidates ? "、さらに選択肢あり" : ""))
+        .accessibilityLabel("\(candidate.id + 1). \(candidate.text)" + (candidate.hasSubCandidates ? ", more options available" : ""))
         .accessibilityAddTraits(candidate.id == state.focusedID ? [.isSelected] : [])
     }
 }

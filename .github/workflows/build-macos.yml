@@ -2,6 +2,8 @@ name: Build Yanagi for macOS
 
 on:
   push:
+    branches: ["**"]
+    tags: ["v*"]
   workflow_dispatch:
 
 permissions:
@@ -11,6 +13,7 @@ jobs:
   build:
     runs-on: macos-15-intel
     env:
+      YANAGI_BUILD_NUMBER: ${{ github.run_number }}.${{ github.run_attempt }}
       DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
     timeout-minutes: 30
     steps:
@@ -33,6 +36,11 @@ jobs:
           app="$check_dir/Yanagi.app"
           test "$(lipo -archs "$app/Contents/MacOS/Yanagi")" = arm64
           test "$(plutil -extract CFBundleIdentifier raw "$app/Contents/Info.plist")" = com.topazape.inputmethod.yanagi
+          test "$(plutil -extract CFBundleVersion raw "$app/Contents/Info.plist")" = "$YANAGI_BUILD_NUMBER"
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            version="$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")"
+            test "$GITHUB_REF_NAME" = "v$version"
+          fi
           uninstaller="$app/Contents/Resources/Uninstall Yanagi.app"
           lipo "$uninstaller/Contents/MacOS/applet" -verify_arch arm64
           test "$(lipo -archs "$uninstaller/Contents/Resources/yanagi-tis-disable")" = arm64
@@ -45,3 +53,20 @@ jobs:
           path: .build-release/Yanagi.zip
           include-hidden-files: true
           if-no-files-found: error
+
+  release:
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Yanagi-macos-arm64
+      - name: Publish verified archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha256sum Yanagi.zip > SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" Yanagi.zip SHA256SUMS --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes

@@ -27,11 +27,11 @@ enum FirstRunPrompt {
 
         let alert = NSAlert()
         alert.alertStyle = .informational
-        alert.messageText = "Yanagi の入力ソースを登録しました"
+        alert.messageText = "Yanagi input source registered"
         alert.informativeText =
-            "一度ログアウトしてログインし直すと、Yanagi を入力ソースとして選べます。変換には別途 Mozc Server のセットアップが必要です。"
-        alert.addButton(withTitle: "今すぐログアウト")
-        alert.addButton(withTitle: "あとで")
+            "Log out and back in to select Yanagi in the input menu. Set up Mozc Server separately to enable conversion."
+        alert.addButton(withTitle: "Log Out Now")
+        alert.addButton(withTitle: "Later")
 
         let response = alert.runModal()
         if response == .alertFirstButtonReturn {

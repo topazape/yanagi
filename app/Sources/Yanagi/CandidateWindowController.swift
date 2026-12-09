@@ -1,18 +1,14 @@
 // CandidateWindowController — owns the candidate window itself.
 //
 // Not IMKCandidates (Apple's built-in candidate window): its styling is
-// fixed and doesn't give the layout freedom the product wants — see
-// docs/architecture.md, "The candidate window". Instead this is a plain
-// borderless NSPanel hosting a SwiftUI tree, matching the "M2" section of
-// docs/roadmap.md.
+// fixed. A borderless NSPanel hosts the custom SwiftUI candidate list.
 
 import Cocoa
 import YanagiMozcProto
 import SwiftUI
 
 // Not @MainActor: IMKit calls YanagiInputController's overrides
-// synchronously on the main thread (docs/architecture.md, "Threading
-// model"), but that contract comes from IMKit/ObjC, not something the
+// synchronously on the main thread, but that contract comes from IMKit/ObjC, not something the
 // Swift compiler can see through YanagiInputController's nonisolated
 // overrides. Isolating this type would just force YanagiInputController's
 // call sites into artificial `Task { @MainActor in ... }` hops for calls
@@ -49,8 +45,7 @@ final class CandidateWindowController {
     /// data (see `CandidateListState.update(from:)` for why this takes the
     /// whole `Output`, not just `Output.candidateWindow`). `caretRect` is
     /// screen coordinates, as returned by
-    /// `IMKTextInput.attributes(forCharacterIndex:lineHeightRectangle:)`
-    /// — see docs/architecture.md, "OS integration: InputMethodKit".
+    /// `IMKTextInput.attributes(forCharacterIndex:lineHeightRectangle:)`.
     func show(_ output: Mozc_Commands_Output, belowCaret caretRect: NSRect) {
         state.update(from: output)
         announceFocusChange(
@@ -120,9 +115,9 @@ final class CandidateWindowController {
 
         var announcement = candidate.text
         if isSubCandidateContext {
-            announcement = "サブ候補: " + announcement
+            announcement = "Additional candidate: " + announcement
         } else if hasSubmenu {
-            announcement += "、右矢印キーでさらに選択肢"
+            announcement += ", press the Right Arrow key for more options"
         }
         NSAccessibility.post(
             element: panel,

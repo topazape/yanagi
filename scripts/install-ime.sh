@@ -57,13 +57,13 @@ fi
 DEST="$DEST_DIR/Yanagi.app"
 
 # Installing to both locations at once is the one confirmed way to get a
-# pile of duplicate "ひらがな" entries in Input Sources: macOS registers
+# pile of duplicate "Hiragana" entries in Input Sources: macOS registers
 # each physical Yanagi.app path as its own entry under the same
 # TISInputSourceID, and — per the reboot note below — nothing prunes the
 # stale one until the input source list is refreshed.
 if [ -d "$OTHER_DIR/Yanagi.app" ]; then
   echo "warning: Yanagi.app is also installed at '$OTHER_DIR/Yanagi.app'." >&2
-  echo "  Installing to both locations registers duplicate 'ひらがな'" >&2
+  echo "  Installing to both locations registers duplicate 'Hiragana'" >&2
   echo "  Input Source entries (confirmed after M2). Remove the other" >&2
   echo "  one unless you specifically want both:" >&2
   if [ "$SYSTEM_WIDE" = true ]; then

@@ -2,18 +2,21 @@
 
 [English](README.en.md)
 
-yanagi（Yet Another Nagi）は、nagi をベースにした Apple Silicon Mac（macOS 13 以降）向けの日本語 IME フロントエンドです。SwiftUI の候補ウィンドウを使い、変換は別途インストールした Mozc Server に委ねます。現在はアルファ版です。 [nagi](https://github.com/nv-leo/nagi) · [mozc-server-macos](https://github.com/topazape/mozc-server-macos)
+Yanagi は Apple Silicon Mac（macOS 13 以降）向けの日本語入力アプリです。入力した読みを Mozc Server に送り、返ってきた変換候補を表示します。
 
-## 特徴
+## 入力と変換
 
-- 候補ウィンドウを表示している間も、入力先のアプリで入力を続けられます。 [動作例](docs/images/candidate-window.gif)
-- `:` に続けて英語のキーワードを入力すると絵文字を検索できます。Tab で全絵文字を一覧表示し、最近使った絵文字を候補の先頭に表示します。 [動作例](docs/images/emoji-shortcode.gif)
+- 入力中のアプリで文章を編集しながら変換候補を選べます。候補の文字サイズは設定で変更できます。
+- `:` に続けて英語のキーワードを入力すると、絵文字を検索できます。`:` の直後に Tab を押すと絵文字の一覧が開き、最近使った絵文字が先頭に並びます。
 
 ## インストール
 
-1. Homebrew で Mozc Server をインストールし、ログインユーザーでサービスを登録します。 [サーバーのセットアップ手順](https://github.com/topazape/mozc-server-macos#readme)
-2. Yanagi をビルドしてインストールします。 [ソースからのビルド・インストール手順](app/README-JP.md#ビルドとインストール)
-3. ログアウトしてログインし直し、入力ソースから「ひらがな (Yanagi)」を選びます。
+1. 先に Mozc Server を Homebrew でインストールし、Yanagi から接続できるように設定します。手順は [mozc-server-macos の README](https://github.com/topazape/mozc-server-macos#readme) を参照してください。
+2. Cask 公開後は `brew install --cask topazape/tap/yanagi` でインストールします。手動の場合は [Releases](https://github.com/topazape/yanagi/releases) の Yanagi.zip を展開し、Yanagi.app を `~/Library/Input Methods/` に配置します。
+3. ログイン中のユーザーで `open "$HOME/Library/Input Methods/Yanagi.app"` を実行して入力ソースを登録します。アドホック署名のため隔離属性で起動できない場合は、配布元と SHA256SUMS を確認し、`xattr -dr com.apple.quarantine "$HOME/Library/Input Methods/Yanagi.app"` を実行してから再度開きます。配置先を変更した場合はそのパスを指定してください。
+4. ログアウトして再ログインし、入力メニューで「Hiragana (Yanagi)」を選びます。
+
+Cask の更新には `brew upgrade --cask topazape/tap/yanagi` を使います。更新前のプロセスが残る場合は再ログインしてください。
 
 ## ユーザー辞書
 
@@ -21,7 +24,9 @@ Mozc の既存ユーザー辞書は変換に使われます。現行のサーバ
 
 ## アンインストール
 
-「Uninstall Yanagi.app」または `scripts/uninstall-ime.sh` で Yanagi を削除できます。外部の Mozc Server とユーザー辞書、学習データは保持されます。 [アンインストール手順](app/README-JP.md#アンインストール)
+Cask 版は別の入力ソースに切り替えてから `brew uninstall --cask topazape/tap/yanagi` で削除します。入力メニューに残る場合は再ログインしてください。
+
+手動インストールの場合は「Uninstall Yanagi.app」または `scripts/uninstall-ime.sh` で Yanagi を削除できます。外部の Mozc Server とユーザー辞書、学習データ、設定は保持されます。システム全体にインストールした場合は、スクリプトに `--system` を指定してください。
 
 ## パフォーマンス目標
 
@@ -29,11 +34,18 @@ Mozc の既存ユーザー辞書は変換に使われます。現行のサーバ
 - アプリと外部 Mozc Server の常駐メモリは通常 150 MB 以下。
 - ログイン後の最初のキー入力から初回描画まで 300 ms 以内。
 
-## 開発
+## ソースからのビルド
 
-- [アーキテクチャ](docs/architecture.md)
-- [ロードマップ](docs/roadmap.md)
-- [Swift IPC の検証](poc/README.md)
+Swift 6.2 以降と Homebrew を用意し、リポジトリのルートで実行します。
+
+```sh
+brew install protobuf swift-protobuf
+./scripts/fetch-mozc-proto.sh
+./scripts/fetch-emoji-annotations.sh
+./scripts/install-ime.sh
+```
+
+再ログイン後、テキストエディットで「Hiragana (Yanagi)」を選び、読みを入力してスペースキーで変換を確認します。
 
 ## ライセンス
 

@@ -4,7 +4,7 @@
 #
 # No Xcode project: `swift build` produces a plain Mach-O executable, and
 # this script wraps it into a standard app bundle by hand (Contents/MacOS,
-# Contents/Info.plist, ad-hoc codesign). See app/README.md for why.
+# Contents/Info.plist, ad-hoc codesign). See README.md for why.
 #
 # Debugging "installs fine, never appears in Input Sources" here took
 # weeks. Two confirmed, reproducible requirements (both silent — no
@@ -40,14 +40,10 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 APP_DIR="$REPO_ROOT/app"
 
-# M2: Yanagi depends on poc/'s YanagiMozcIPC (a local SwiftPM package
-# dependency, see app/Package.swift) for real Mozc conversion. Its
-# YanagiMozcProto target's sources are generated, not checked in (see
-# .gitignore) — fail with a clear message instead of a confusing SwiftPM
-# "no such file" error deep in the build.
-if [ ! -d "$REPO_ROOT/poc/Sources/YanagiMozcProto/Generated" ]; then
-  echo "error: poc/Sources/YanagiMozcProto/Generated is missing." >&2
-  echo "  Run ./scripts/fetch-mozc-proto.sh first (see poc/README.md)." >&2
+# Generate the Mozc protocol sources before building.
+if [ ! -d "$REPO_ROOT/app/Sources/YanagiMozcProto/Generated" ]; then
+  echo "error: app/Sources/YanagiMozcProto/Generated is missing." >&2
+  echo "  Run ./scripts/fetch-mozc-proto.sh first." >&2
   exit 1
 fi
 
@@ -93,6 +89,10 @@ rm -rf "$BUNDLE"
 mkdir -p "$BUNDLE/Contents/MacOS"
 cp "$ARM64_BINARY" "$BUNDLE/Contents/MacOS/Yanagi"
 cp "$APP_DIR/Resources/Info.plist" "$BUNDLE/Contents/Info.plist"
+if [[ -n "${YANAGI_BUILD_NUMBER:-}" ]]; then
+  plutil -replace CFBundleVersion -string "$YANAGI_BUILD_NUMBER" "$BUNDLE/Contents/Info.plist"
+fi
+
 printf 'APPL????' > "$BUNDLE/Contents/PkgInfo"
 mkdir -p "$BUNDLE/Contents/Resources"
 cp "$REPO_ROOT/LICENSE" "$REPO_ROOT/LICENSE-Mozc" "$BUNDLE/Contents/Resources/"

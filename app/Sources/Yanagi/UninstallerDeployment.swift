@@ -17,11 +17,7 @@
 // succeeds without a password prompt (confirmed — this is also why
 // Finder never prompts when *you* drag an app into Applications).
 //
-// If Yanagi.app never gets to run at all (e.g. scripts/install-yanagi.sh
-// fails partway through), this deployment step never runs and there's
-// no GUI fallback for it — remove /Library/Input Methods/Yanagi.app by
-// hand in Finder instead, or use scripts/uninstall-ime.sh from a clone
-// of the repo (see app/README.md's "Prebuilt install" section).
+// If the app has never run, use scripts/uninstall-ime.sh to remove it.
 
 import Foundation
 import os

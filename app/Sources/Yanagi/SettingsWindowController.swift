@@ -25,7 +25,7 @@ final class SettingsWindowController: NSWindowController {
             backing: .buffered,
             defer: false
         )
-        window.title = "Yanagi の設定"
+        window.title = "Yanagi Settings"
         // Pairs with SettingsRootView's own `.frame(minWidth:minHeight:
         // ...)` — keeps SwiftUI's layout from breaking if the window
         // itself gets dragged smaller first.
@@ -38,7 +38,7 @@ final class SettingsWindowController: NSWindowController {
 
     /// Just brings the same window to front on every call —
     /// YanagiInputController can be instantiated multiple times, one per
-    /// IMKit client connection (docs/architecture.md), but the settings
+    /// IMKit client connection, but the settings
     /// window only needs to exist once per process.
     func show() {
         NSApp.activate(ignoringOtherApps: true)

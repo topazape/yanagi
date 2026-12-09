@@ -5,7 +5,7 @@
 # protoc-gen-swift.
 #
 # Idempotent: rerunning with the same MOZC_SHA produces byte-identical
-# output in poc/Sources/YanagiMozcProto/Generated/.
+# output in app/Sources/YanagiMozcProto/Generated/.
 #
 # Requires: curl, protoc, protoc-gen-swift (brew install protobuf swift-protobuf)
 
@@ -14,12 +14,11 @@ set -euo pipefail
 MOZC_SHA="2b9916deb8204f121a91e6ddad7bf88f0567d706"
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-POC_DIR="$(cd "$SCRIPT_DIR/.." && pwd)/poc"
+APP_DIR="$(cd "$SCRIPT_DIR/.." && pwd)/app"
 
-# Scratch directory the raw .proto files land in. Not vendored into git —
-# see the "Why not vendor" note in poc/Sources/YanagiMozcProto/README.md.
-PROTO_ROOT="$POC_DIR/.mozc-proto"
-OUT_DIR="$POC_DIR/Sources/YanagiMozcProto/Generated"
+# Cache the upstream schemas separately from the generated Swift sources.
+PROTO_ROOT="$APP_DIR/.mozc-proto"
+OUT_DIR="$APP_DIR/Sources/YanagiMozcProto/Generated"
 
 BASE_URL="https://raw.githubusercontent.com/google/mozc/${MOZC_SHA}/src"
 
@@ -49,7 +48,7 @@ for f in "${PROTO_FILES[@]}"; do
   curl -fsSL "${BASE_URL}/${f}" -o "${PROTO_ROOT}/${f}"
 done
 
-echo "Generating Swift into ${OUT_DIR#$POC_DIR/} ..."
+echo "Generating Swift into ${OUT_DIR#$APP_DIR/} ..."
 rm -rf "$OUT_DIR"
 mkdir -p "$OUT_DIR"
 
@@ -65,4 +64,4 @@ protoc \
   "${proto_paths[@]}"
 
 echo "Done. Generated files:"
-find "$OUT_DIR" -name '*.pb.swift' | sed "s|$POC_DIR/|  poc/|"
+find "$OUT_DIR" -name '*.pb.swift' | sed "s|$APP_DIR/|  app/|"

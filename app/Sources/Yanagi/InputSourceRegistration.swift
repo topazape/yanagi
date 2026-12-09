@@ -43,7 +43,7 @@
 // Net effect, and not a Yanagi-specific bug: Google 日本語入力, macSKK and
 // other third-party macOS IMEs all document the same thing — install,
 // launch once, then log out and back in once before it shows up
-// anywhere (System Settings included) or converts. See app/README.md's
+// anywhere (System Settings included) or converts. See README.md's
 // install steps, and issue #34 for tracking whether logout can be
 // eliminated too (not just the full reboot this file already killed).
 // What this file still buys over doing nothing:

@@ -3,7 +3,6 @@
 # build-icons.sh — regenerate Yanagi's app icon (Yanagi.icns), mode/menu-bar
 # badge (yanagi.tiff), uninstaller icon (Uninstall-Yanagi.icns), and Input
 # Sources list glyph (Yanagi-template.pdf) into app/Resources/icons/.
-# Also render docs/images/icon.png from the same SVG sources.
 #
 # Rasterizes via scripts/icons/svg2png.swift / svg2pdf.swift (AppKit's SVG
 # decoder — no third-party dependency), then assembles the platform
@@ -83,19 +82,15 @@ swift "$ICONS_DIR/mktiff.swift" "$WORK_DIR/yanagi.tiff" 16 "$WORK_DIR/badge-16.t
 echo "Rendering Yanagi-template.pdf (TISIconLabels > CustomIcon — the glyph System Settings' Input Sources list itself uses, #30 follow-up)..."
 swift "$ICONS_DIR/svg2pdf.swift" "$ICONS_DIR/src/template-icon.svg" "$WORK_DIR/Yanagi-template.pdf" 32
 
-echo "Rendering the README icon..."
-rasterize "$ICONS_DIR/src/app-icon.svg" "$WORK_DIR/icon.png" 512
 
 mkdir -p "$DEST_DIR"
 cp "$WORK_DIR/Yanagi.icns" "$DEST_DIR/Yanagi.icns"
 cp "$WORK_DIR/Uninstall-Yanagi.icns" "$DEST_DIR/Uninstall-Yanagi.icns"
 cp "$WORK_DIR/yanagi.tiff" "$DEST_DIR/yanagi.tiff"
 cp "$WORK_DIR/Yanagi-template.pdf" "$DEST_DIR/Yanagi-template.pdf"
-cp "$WORK_DIR/icon.png" "$REPO_ROOT/docs/images/icon.png"
 
 echo "Done:"
 echo "  $DEST_DIR/Yanagi.icns"
 echo "  $DEST_DIR/Uninstall-Yanagi.icns"
 echo "  $DEST_DIR/yanagi.tiff"
 echo "  $DEST_DIR/Yanagi-template.pdf"
-echo "  $REPO_ROOT/docs/images/icon.png"

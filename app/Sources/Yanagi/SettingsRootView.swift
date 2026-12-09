@@ -32,9 +32,9 @@ struct SettingsRootView: View {
 
             TabView {
                 SettingsView()
-                    .tabItem { Label("一般", systemImage: "gearshape") }
+                    .tabItem { Label("General", systemImage: "gearshape") }
                 UserDictionaryView()
-                    .tabItem { Label("ユーザー辞書", systemImage: "character.book.closed") }
+                    .tabItem { Label("User Dictionary", systemImage: "character.book.closed") }
             }
         }
         // min/ideal instead of a fixed frame, so this doesn't override
