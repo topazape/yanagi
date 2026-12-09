@@ -12,14 +12,19 @@ yanagi (Yet Another Nagi) is a Japanese input method frontend for Apple Silicon 
 ## Install
 
 1. Install Mozc Server with Homebrew and register the service as the logged-in user. [Server setup](https://github.com/topazape/mozc-server-macos#readme)
-2. Build and install Yanagi. [Source build and installation instructions](app/README.md#build-and-install)
-3. Log out and back in, then select “ひらがな (Yanagi)” in Input Sources.
+2. Once the cask is published, run `brew install --cask topazape/tap/yanagi`. For manual installation, extract Yanagi.zip from [Releases](https://github.com/topazape/yanagi/releases) and move Yanagi.app into `~/Library/Input Methods/`.
+3. Run `open "$HOME/Library/Input Methods/Yanagi.app"` as the logged-in user to register the input source. If quarantine blocks the ad-hoc signed app, verify the download against SHA256SUMS from the release, run `xattr -dr com.apple.quarantine "$HOME/Library/Input Methods/Yanagi.app"`, then open it again. Substitute the actual path if you customized the destination.
+4. Log out and back in, then select “ひらがな (Yanagi)” in the input menu.
+
+Update with `brew upgrade --cask topazape/tap/yanagi`. Log out and back in if the previous version is still running.
 
 ## User dictionary
 
 Mozc uses its existing user dictionary during conversion. Editing is temporarily unavailable in Yanagi's dictionary tab because the current server removed the dictionary import IPC command.
 
 ## Uninstall
+
+For cask installations, switch to another input source and run `brew uninstall --cask topazape/tap/yanagi`. Log out and back in if Yanagi still appears in the input menu.
 
 Use “Uninstall Yanagi.app” or `scripts/uninstall-ime.sh` to remove Yanagi. The external Mozc service, dictionary, and learning data stay in place. [Uninstall instructions](app/README.md#uninstall)
 

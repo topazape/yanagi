@@ -12,14 +12,19 @@ yanagi（Yet Another Nagi）は、nagi をベースにした Apple Silicon Mac�
 ## インストール
 
 1. Homebrew で Mozc Server をインストールし、ログインユーザーでサービスを登録します。 [サーバーのセットアップ手順](https://github.com/topazape/mozc-server-macos#readme)
-2. Yanagi をビルドしてインストールします。 [ソースからのビルド・インストール手順](app/README-JP.md#ビルドとインストール)
-3. ログアウトしてログインし直し、入力ソースから「ひらがな (Yanagi)」を選びます。
+2. Cask 公開後は `brew install --cask topazape/tap/yanagi` でインストールします。手動の場合は [Releases](https://github.com/topazape/yanagi/releases) の Yanagi.zip を展開し、Yanagi.app を `~/Library/Input Methods/` に配置します。
+3. ログイン中のユーザーで `open "$HOME/Library/Input Methods/Yanagi.app"` を実行して入力ソースを登録します。アドホック署名のため隔離属性で起動できない場合は、配布元と SHA256SUMS を確認し、`xattr -dr com.apple.quarantine "$HOME/Library/Input Methods/Yanagi.app"` を実行してから再度開きます。配置先を変更した場合はそのパスを指定してください。
+4. ログアウトして再ログインし、入力メニューで「ひらがな (Yanagi)」を選びます。
+
+Cask の更新には `brew upgrade --cask topazape/tap/yanagi` を使います。更新前のプロセスが残る場合は再ログインしてください。
 
 ## ユーザー辞書
 
 Mozc の既存ユーザー辞書は変換に使われます。現行のサーバーで従来の辞書登録用 IPC が廃止されたため、Yanagi の辞書タブでは編集を一時休止しています。
 
 ## アンインストール
+
+Cask 版は別の入力ソースに切り替えてから `brew uninstall --cask topazape/tap/yanagi` で削除します。入力メニューに残る場合は再ログインしてください。
 
 「Uninstall Yanagi.app」または `scripts/uninstall-ime.sh` で Yanagi を削除できます。外部の Mozc Server とユーザー辞書、学習データは保持されます。 [アンインストール手順](app/README-JP.md#アンインストール)
 
