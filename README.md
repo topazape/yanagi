@@ -2,7 +2,7 @@
 
 [English](README.en.md)
 
-Yanagi は Apple Silicon Mac（macOS 13 以降）向けの日本語入力アプリです。入力した読みを Mozc Server に送り、返ってきた変換候補を表示します。
+Yanagi は Apple Silicon Mac（macOS 15 以降）向けの日本語入力アプリです。入力した読みを dojou 経由で Mozc Server に送り、返ってきた変換候補を表示します。
 
 ## 入力と変換
 
@@ -12,7 +12,7 @@ Yanagi は Apple Silicon Mac（macOS 13 以降）向けの日本語入力アプ�
 
 ## インストール
 
-1. 先に Mozc Server を Homebrew でインストールし、Yanagi から接続できるように設定します。手順は [mozc-server-macos の README](https://github.com/topazape/mozc-server-macos#readme) を参照してください。
+1. [mozc-server-macos の手順](https://github.com/topazape/mozc-server-macos#readme) に従って Mozc Server をインストールし、サービスを起動します。続けて `brew install --HEAD topazape/tap/dojou` と `brew services start dojou` をログインユーザーで実行します。
 2. Cask 公開後は `brew install --cask topazape/tap/yanagi` でインストールします。手動の場合は [Releases](https://github.com/topazape/yanagi/releases) の Yanagi.zip を展開し、Yanagi.app を `~/Library/Input Methods/` に配置します。
 3. ログイン中のユーザーで `open "$HOME/Library/Input Methods/Yanagi.app"` を実行して入力ソースを登録します。アドホック署名のため隔離属性で起動できない場合は、配布元と SHA256SUMS を確認し、`xattr -dr com.apple.quarantine "$HOME/Library/Input Methods/Yanagi.app"` を実行してから再度開きます。配置先を変更した場合はそのパスを指定してください。
 4. ログアウトして再ログインし、入力メニューで「Hiragana (Yanagi)」を選びます。

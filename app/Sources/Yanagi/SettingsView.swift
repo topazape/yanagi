@@ -22,14 +22,14 @@ struct SettingsView: View {
     /// Text is enough, and there's no need to auto-dismiss it after a
     /// few seconds either (leaving it up until the next action or window
     /// close is harmless).
-    @State private var statusMessage: String?
+    @State<String?>(wrappedValue: nil) private var statusMessage: String?
 
     /// `nil` means not fetched yet (just opened, or the fetch failed).
     /// The "変換" section stays disabled until this is populated —
     /// showing controls against a placeholder Config and letting the
     /// user act on it would risk overwriting the real current value with
     /// SET_CONFIG.
-    @State private var mozcConfig: Mozc_Config_Config?
+    @State<Mozc_Config_Config?>(wrappedValue: nil) private var mozcConfig: Mozc_Config_Config?
 
     /// Same upper bound as `CandidateWindow.pageSize` (9, already
     /// referenced in YanagiInputController's header comments) — the mozc
@@ -123,7 +123,7 @@ struct SettingsView: View {
         do {
             mozcConfig = try await MozcBridge.getConfig()
         } catch {
-            statusMessage = "Could not load Mozc settings. Check the server with `brew services info mozc-server-macos`. (\(error))"
+            statusMessage = "Could not load Mozc settings. Check dojou and Mozc with `brew services list`. (\(error))"
         }
     }
 
@@ -171,7 +171,7 @@ struct SettingsView: View {
 
     /// CLEAR_USER_HISTORY / CLEAR_USER_PREDICTION both act on state
     /// shared across every session on the external Mozc server, so neither needs a
-    /// session ID (see MozcClient/MozcClient+MachIPC). A SwiftUI button
+    /// session ID (see MozcClient). A SwiftUI button
     /// action doesn't need to be synchronous, so unlike
     /// YanagiInputController this calls straight into `Task` rather than
     /// going through MozcBridge.runSync.

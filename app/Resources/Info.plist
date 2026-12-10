@@ -41,7 +41,7 @@
 	<key>CFBundleVersion</key>
 	<string>2</string>
 	<key>LSMinimumSystemVersion</key>
-	<string>13.0</string>
+	<string>15.0</string>
 	<!-- No LSBackgroundOnly — Apple's own bundled IMKit hosts (e.g.
 	     /System/Library/Input Methods/AinuIM.app) declare only
 	     LSUIElement, not both. -->

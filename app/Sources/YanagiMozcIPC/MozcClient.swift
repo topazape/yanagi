@@ -1,11 +1,9 @@
-// MozcClient — thin Swift wrapper over Mozc's IPC.
-//
-// MozcClient+MachIPC.swift implements the macOS transport.
-
+import Darwin
 import Foundation
+import GRPCCore
 import YanagiMozcProto
 
-/// Client for a running Mozc server. Callers own their individual session IDs.
+/// Mozc client using dojou's local gRPC service. Callers own their individual session IDs.
 public actor MozcClient {
 
     public enum MozcError: Error, CustomStringConvertible, Sendable {
@@ -18,7 +16,7 @@ public actor MozcClient {
         public var description: String {
             switch self {
             case .serviceUnavailable(let path):
-                return "could not reach mozc_server: \(path)"
+                return "could not reach dojou: \(path)"
             case .handshakeFailed(let reason):
                 return "session handshake failed: \(reason)"
             case .protocolError(let message):
@@ -31,17 +29,18 @@ public actor MozcClient {
         }
     }
 
-    /// Mach bootstrap service name exposed by the Homebrew LaunchAgent.
-    public static let defaultServiceName = "org.mozc.inputmethod.Japanese.Converter.session"
+    public static let defaultSocketPath = "/tmp/dojou-\(geteuid())/mozc.sock"
 
-    private let serviceName: String
+    private let socketPath: String
     private let callTimeout: TimeInterval
+    private var connection: DojouConnection?
+    private var pending: Task<Void, Never>?
 
     public init(
-        serviceName: String = MozcClient.defaultServiceName,
+        socketPath: String = MozcClient.defaultSocketPath,
         callTimeout: TimeInterval = 3.0
     ) {
-        self.serviceName = serviceName
+        self.socketPath = socketPath
         self.callTimeout = callTimeout
     }
 
@@ -51,7 +50,7 @@ public actor MozcClient {
         var input = Mozc_Commands_Input()
         input.type = .createSession
 
-        let output = try call(input)
+        let output = try await call(input)
         guard output.hasID, output.id != 0 else {
             throw MozcError.handshakeFailed(reason: "CREATE_SESSION returned no session id")
         }
@@ -62,7 +61,7 @@ public actor MozcClient {
         var input = Mozc_Commands_Input()
         input.type = .deleteSession
         input.id = id
-        _ = try call(input, deadline: deadline)
+        _ = try await call(input, deadline: deadline)
     }
 
     // MARK: - Key events and session commands
@@ -85,7 +84,7 @@ public actor MozcClient {
         if let precedingText {
             input.context.precedingText = precedingText
         }
-        return try call(input, deadline: deadline)
+        return try await call(input, deadline: deadline)
     }
 
     /// Forces the current composition to commit (`SessionCommand.SUBMIT`),
@@ -99,7 +98,7 @@ public actor MozcClient {
         var command = Mozc_Commands_SessionCommand()
         command.type = .submit
         input.command = command
-        return try call(input, deadline: deadline)
+        return try await call(input, deadline: deadline)
     }
 
     /// Sends a raw `SessionCommand` (e.g. `SUBMIT_CANDIDATE` with an
@@ -111,7 +110,7 @@ public actor MozcClient {
         input.type = .sendCommand
         input.id = session
         input.command = command
-        return try call(input, deadline: deadline)
+        return try await call(input, deadline: deadline)
     }
 
     // MARK: - Maintenance (#39: settings window "履歴のリセット")
@@ -123,7 +122,7 @@ public actor MozcClient {
     public func clearUserHistory() async throws {
         var input = Mozc_Commands_Input()
         input.type = .clearUserHistory
-        _ = try call(input)
+        _ = try await call(input)
     }
 
     /// Clears prediction-learning data (`ClearUserPrediction`). Same
@@ -133,7 +132,7 @@ public actor MozcClient {
     public func clearUserPrediction() async throws {
         var input = Mozc_Commands_Input()
         input.type = .clearUserPrediction
-        _ = try call(input)
+        _ = try await call(input)
     }
 
     /// Reads the full `Config` proto. Callers wanting to change one field
@@ -143,10 +142,14 @@ public actor MozcClient {
     /// (`session_handler.cc`'s `SetConfig`), so any field not carried
     /// over from a fresh `getConfig()` call would silently reset to its
     /// proto default.
-    public func getConfig() throws -> Mozc_Config_Config {
+    public func getConfig() async throws -> Mozc_Config_Config {
+        try await enqueue { try await self.readConfig() }
+    }
+
+    private func readConfig() async throws -> Mozc_Config_Config {
         var input = Mozc_Commands_Input()
         input.type = .getConfig
-        let output = try call(input)
+        let output = try await roundTrip(input, deadline: .now() + callTimeout)
         guard output.hasConfig else {
             throw MozcError.protocolError("GET_CONFIG returned no config")
         }
@@ -154,41 +157,78 @@ public actor MozcClient {
     }
 
     /// Updates a setting against the current shared configuration.
-    /// The actor runs both IPC calls before taking another Yanagi request.
-    public func updateConfig(_ mutate: @Sendable (inout Mozc_Config_Config) -> Void) throws {
-        var config = try getConfig()
-        mutate(&config)
-        var input = Mozc_Commands_Input()
-        input.type = .setConfig
-        input.config = config
-        _ = try call(input)
+    public func updateConfig(_ mutate: @Sendable @escaping (inout Mozc_Config_Config) -> Void) async throws {
+        try await enqueue {
+            var config = try await self.readConfig()
+            mutate(&config)
+            var input = Mozc_Commands_Input()
+            input.type = .setConfig
+            input.config = config
+            _ = try await self.roundTrip(input, deadline: .now() + self.callTimeout)
+        }
     }
 
-    // MARK: - Transport
+    // Async actor methods can interleave at suspension points. Keep Mozc operations
+    // ordered and make each configuration read-modify-write one queued operation.
+    private func enqueue<T: Sendable>(_ operation: @escaping () async throws -> T) async throws -> T {
+        let previous = pending
+        let task = Task {
+            await previous?.value
+            try Task.checkCancellation()
+            return try await operation()
+        }
+        pending = Task { _ = await task.result }
+        return try await withTaskCancellationHandler {
+            try await task.value
+        } onCancel: {
+            task.cancel()
+        }
+    }
 
-    private func call(_ input: Mozc_Commands_Input, deadline: DispatchTime? = nil) throws -> Mozc_Commands_Output {
+    private func call(_ input: Mozc_Commands_Input, deadline: DispatchTime? = nil) async throws -> Mozc_Commands_Output {
         let deadline = deadline ?? .now() + callTimeout
-        // A timed-out IMKit callback may have been waiting for the actor.
-        // Drop its request before it can change the abandoned session.
+        return try await enqueue { try await self.roundTrip(input, deadline: deadline) }
+    }
+
+    private func roundTrip(_ input: Mozc_Commands_Input, deadline: DispatchTime) async throws -> Mozc_Commands_Output {
         try Task.checkCancellation()
-        guard DispatchTime.now() < deadline else { throw MozcError.requestTimedOut }
+        let now = DispatchTime.now()
+        guard now < deadline else { throw MozcError.requestTimedOut }
 
         let requestData: Data
         do {
             requestData = try input.serializedData()
         } catch {
-            throw MozcError.protocolError("failed to serialize Input: \(error)")
+            throw MozcError.protocolError("could not serialize Mozc Input")
         }
 
-        let serverPort = try Self.lookUpConverterPort(serviceName: serviceName)
-        defer { Self.releaseConverterPort(serverPort) }
-        let responseData = try machCall(requestData, serverPort: serverPort, deadline: deadline)
+        let responseData: Data
+        do {
+            let activeConnection = try connection ?? DojouConnection(socketPath: socketPath)
+            connection = activeConnection
+            let ready = DispatchTime.now()
+            guard ready < deadline else { throw MozcError.requestTimedOut }
+            let remaining = deadline.uptimeNanoseconds - ready.uptimeNanoseconds
+            responseData = try await activeConnection.call(requestData, timeout: .nanoseconds(remaining))
+        } catch let error as MozcError {
+            throw error
+        } catch {
+            try Task.checkCancellation()
+            switch (error as? RPCError)?.code {
+            case .deadlineExceeded:
+                throw MozcError.requestTimedOut
+            case .unavailable, nil:
+                throw MozcError.serviceUnavailable(socketPath)
+            default:
+                throw MozcError.protocolError("dojou RPC failed")
+            }
+        }
 
         let output: Mozc_Commands_Output
         do {
             output = try Mozc_Commands_Output(serializedBytes: responseData)
         } catch {
-            throw MozcError.protocolError("failed to parse Output: \(error)")
+            throw MozcError.protocolError("could not parse Mozc Output")
         }
         guard output.errorCode == .sessionSuccess else {
             throw MozcError.sessionFailure

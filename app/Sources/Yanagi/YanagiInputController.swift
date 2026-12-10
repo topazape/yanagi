@@ -139,7 +139,7 @@ final class YanagiInputController: IMKInputController {
             do {
                 let id = try await MozcBridge.createSession()
                 guard !Task.isCancelled, let self else {
-                    // The focus may have changed while launchd started Mozc.
+                    // The focus may have changed while dojou was opening the session.
                     MozcBridge.deleteSession(id)
                     return
                 }
@@ -369,7 +369,7 @@ final class YanagiInputController: IMKInputController {
         )
         if sessionID == nil, connectionFailed {
             menu.addItem(
-                withTitle: "Cannot connect to Mozc Server. Check setup…",
+                withTitle: "Cannot connect to dojou or Mozc. Check setup…",
                 action: #selector(showMozcSetup),
                 keyEquivalent: ""
             )
@@ -378,7 +378,7 @@ final class YanagiInputController: IMKInputController {
     }
 
     @objc private func showMozcSetup() {
-        guard let url = URL(string: "https://github.com/topazape/mozc-server-macos#readme") else { return }
+        guard let url = URL(string: "https://github.com/topazape/yanagi#readme") else { return }
         NSWorkspace.shared.open(url)
     }
 
