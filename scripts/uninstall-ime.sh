@@ -13,7 +13,7 @@
 # com.apple.HIToolbox preference System Settings' Input Sources list
 # actually renders from — see issue #33 and
 # app/Sources/Yanagi/InputSourceRegistration.swift for the full story),
-# via the same scripts/dmg/yanagi-tis-disable.swift helper the GUI
+# via the same scripts/uninstaller/yanagi-tis-disable.swift helper the GUI
 # "Uninstall Yanagi.app" uses. Only ever touches entries whose "Bundle ID"
 # matches com.topazape.inputmethod.yanagi exactly — never rewrites the array
 # wholesale, so other IMEs' entries are untouched.
@@ -45,7 +45,7 @@ SYSTEM_DIR="/Library/Input Methods"
 # imklaunchagent, which is enough to make a later Finder drag-and-drop
 # of a new Yanagi.app into the same path fail with "The operation can't
 # be completed because the item is in use." Matches what the GUI
-# "Uninstall Yanagi.app" (scripts/dmg/Uninstall Yanagi.applescript) already
+# "Uninstall Yanagi.app" (scripts/uninstaller/Uninstall Yanagi.applescript) already
 # does. A no-op, not an error, if Yanagi wasn't running.
 echo "Stopping Yanagi (if running) ..."
 pkill -f '/Yanagi[.]app/Contents/MacOS/Yanagi([[:space:]]|$)' >/dev/null 2>&1 || true

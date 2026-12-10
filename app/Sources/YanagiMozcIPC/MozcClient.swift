@@ -1,18 +1,12 @@
 // MozcClient — thin Swift wrapper over Mozc's IPC.
 //
-// M0 finding: on macOS this is Mach IPC, not a Unix domain socket — see
-// MozcClient+MachIPC.swift for the transport. This file owns the session/conversion protocol on top of it.
+// MozcClient+MachIPC.swift implements the macOS transport.
 
 import Foundation
 import YanagiMozcProto
 
 /// Client for a running Mozc server. Callers own their individual session IDs.
 public actor MozcClient {
-
-    public struct ConversionResult: Sendable {
-        public let preedit: String
-        public let candidates: [String]
-    }
 
     public enum MozcError: Error, CustomStringConvertible, Sendable {
         case serviceUnavailable(String)
@@ -71,55 +65,7 @@ public actor MozcClient {
         _ = try call(input, deadline: deadline)
     }
 
-    // MARK: - Conversion
-
-    public func sendRomaji(_ romaji: String, session: UInt64) async throws -> ConversionResult {
-        var output = Mozc_Commands_Output()
-
-        // One SEND_KEY per character, exactly like a physical keystroke.
-        // The server's romaji-to-kana composer builds the hiragana preedit
-        // incrementally; we only need the very last Output.
-        for scalar in romaji.unicodeScalars {
-            guard scalar.isASCII else {
-                throw MozcError.protocolError(
-                    "non-ASCII romaji input isn't supported in M0: \(scalar)"
-                )
-            }
-
-            var input = Mozc_Commands_Input()
-            input.type = .sendKey
-            input.id = session
-            var key = Mozc_Commands_KeyEvent()
-            key.keyCode = scalar.value
-            input.key = key
-
-            output = try call(input)
-        }
-
-        // SEND_KEY alone only ever produces a hiragana preedit — it does
-        // not populate candidates. Converting (what pressing Space does)
-        // is what turns that preedit into segments with a real candidate
-        // list, which is what the exit criterion in issue #2 expects.
-        var convert = Mozc_Commands_Input()
-        convert.type = .sendKey
-        convert.id = session
-        var spaceKey = Mozc_Commands_KeyEvent()
-        spaceKey.specialKey = .space
-        convert.key = spaceKey
-
-        output = try call(convert)
-
-        // The rendered candidate_window only carries whatever page of
-        // candidates the (nonexistent, here) UI last scrolled to.
-        // all_candidate_words is the flat, complete list the server
-        // computed for this conversion — that's what CLI output should
-        // show.
-        let preedit = output.preedit.segment.map(\.value).joined()
-        let candidates = output.allCandidateWords.candidates.map(\.value)
-        return ConversionResult(preedit: preedit, candidates: candidates)
-    }
-
-    // MARK: - Direct key events (M2: IMKit / candidate window)
+    // MARK: - Key events and session commands
 
     /// Sends one raw key event through the session and returns the
     /// server's `Output` unmodified.

@@ -2,7 +2,6 @@ name: Build Yanagi for macOS
 
 on:
   push:
-    branches: ["**"]
     tags: ["v*"]
   workflow_dispatch:
 
