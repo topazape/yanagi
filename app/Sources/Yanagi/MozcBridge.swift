@@ -1,16 +1,9 @@
 // MozcBridge — synchronous facade over MozcClient's actor-isolated async
 // API, for use from IMKit's synchronous callbacks.
 //
-// IMKInputController.handle(_:client:) must return a Bool synchronously
-// on the calling thread — there's no async hook into IMKit's event
-// dispatch. That's not actually a mismatch with what's underneath: a
-// Mach IPC round trip (MozcClient+MachIPC.swift) is inherently
-// synchronous blocking I/O with its own timeout; `MozcClient` only reads
-// as `async` because it's an actor. This type bridges the two by running
-// the actor call on a `Task` and blocking the caller on a semaphore,
-// which is safe here because MozcClient never calls back into IMKit or
-// anything else that could deadlock against the thread we're blocking.
-//
+// IMKit's synchronous callback waits for at most the shared input deadline.
+// The gRPC transport runs on its own event loop.
+
 // One MozcBridge (and one MozcClient) is shared process-wide; session
 // IDs are owned per YanagiInputController instance instead, matching one
 // controller per IMKit client connection.
@@ -72,7 +65,7 @@ enum MozcBridge {
         try await client.getConfig()
     }
 
-    static func updateConfig(_ mutate: @Sendable (inout Mozc_Config_Config) -> Void) async throws {
+    static func updateConfig(_ mutate: @Sendable @escaping (inout Mozc_Config_Config) -> Void) async throws {
         try await client.updateConfig(mutate)
     }
 

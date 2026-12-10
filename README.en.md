@@ -2,7 +2,7 @@
 
 [日本語](README.md)
 
-Yanagi is a Japanese input method for Apple Silicon Macs running macOS 13 or later. It sends readings to Mozc Server and displays the conversion candidates it receives.
+Yanagi is a Japanese input method for Apple Silicon Macs running macOS 15 or later. It sends readings to Mozc Server through dojou and displays the conversion candidates it receives.
 
 ## Typing and conversion
 
@@ -12,7 +12,7 @@ Yanagi is a Japanese input method for Apple Silicon Macs running macOS 13 or lat
 
 ## Install
 
-1. Install Mozc Server with Homebrew and configure it to accept connections from Yanagi. Follow the [Mozc Server setup instructions](https://github.com/topazape/mozc-server-macos/blob/main/README.en.md).
+1. Follow the [Mozc Server setup instructions](https://github.com/topazape/mozc-server-macos/blob/main/README.en.md) to install and start Mozc Server. Then run `brew install --HEAD topazape/tap/dojou` and `brew services start dojou` as your login user.
 2. Once the cask is published, run `brew install --cask topazape/tap/yanagi`. For manual installation, extract Yanagi.zip from [Releases](https://github.com/topazape/yanagi/releases) and move Yanagi.app into `~/Library/Input Methods/`.
 3. Run `open "$HOME/Library/Input Methods/Yanagi.app"` as the logged-in user to register the input source. If quarantine blocks the ad-hoc signed app, verify the download against SHA256SUMS from the release, run `xattr -dr com.apple.quarantine "$HOME/Library/Input Methods/Yanagi.app"`, then open it again. Substitute the actual path if you customized the destination.
 4. Log out and back in, then select “Hiragana (Yanagi)” in the input menu.
