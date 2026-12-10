@@ -15,6 +15,9 @@ import YanagiMozcProto
 import SwiftUI
 
 struct SettingsView: View {
+    // Select the property wrapper on SDKs that also expose a State macro.
+    private typealias ViewState<Value> = State<Value>
+
     @ObservedObject private var settings = YanagiSettings.shared
 
     /// A lightweight, ephemeral message reporting the result of a reset
@@ -22,14 +25,14 @@ struct SettingsView: View {
     /// Text is enough, and there's no need to auto-dismiss it after a
     /// few seconds either (leaving it up until the next action or window
     /// close is harmless).
-    @State<String?>(wrappedValue: nil) private var statusMessage: String?
+    @ViewState private var statusMessage: String?
 
     /// `nil` means not fetched yet (just opened, or the fetch failed).
     /// The "変換" section stays disabled until this is populated —
     /// showing controls against a placeholder Config and letting the
     /// user act on it would risk overwriting the real current value with
     /// SET_CONFIG.
-    @State<Mozc_Config_Config?>(wrappedValue: nil) private var mozcConfig: Mozc_Config_Config?
+    @ViewState private var mozcConfig: Mozc_Config_Config?
 
     /// Same upper bound as `CandidateWindow.pageSize` (9, already
     /// referenced in YanagiInputController's header comments) — the mozc
