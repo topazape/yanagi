@@ -10,7 +10,7 @@
 //
 // Bundled into Uninstall Yanagi.app's Contents/Resources/ by
 // scripts/build-uninstaller.sh and invoked from
-// scripts/dmg/Uninstall Yanagi.applescript, since AppleScript can't call
+// scripts/uninstaller/Uninstall Yanagi.applescript, since AppleScript can't call
 // CoreFoundation preference APIs directly.
 //
 // Mirrors InputSourceRegistration.swift's addToEnabledInputSources(),

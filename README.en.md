@@ -7,6 +7,7 @@ Yanagi is a Japanese input method for Apple Silicon Macs running macOS 13 or lat
 ## Typing and conversion
 
 - Choose candidates while keeping keyboard focus in the app you are typing in. You can adjust the candidate font size in settings.
+- Turn on **Live Conversion** in the **Conversion** section of settings to see converted text as you type without pressing Space. This setting is off by default.
 - Type `:` followed by an English keyword to search for emoji. Press Tab immediately after `:` to browse the full list, with recently used emoji first.
 
 ## Install
@@ -46,6 +47,7 @@ brew install protobuf swift-protobuf
 ```
 
 Log out and back in, select “Hiragana (Yanagi)” in TextEdit, type a reading, and press Space to check conversion.
+To check live conversion, turn on **Live Conversion** in settings and type `watashihatoukeigaku` without pressing Space. The converted text should appear as you type.
 
 ## License
 

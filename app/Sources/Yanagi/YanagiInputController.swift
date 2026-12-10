@@ -69,6 +69,7 @@ final class YanagiInputController: IMKInputController {
     /// The most recently applied `Output`, used to check
     /// `candidateWindow.hasSubCandidateWindow` before forwarding a Right
     /// arrow press — see `handle(_:client:)`'s sub-candidate entry point.
+    private var liveConversion = MozcLiveConversion()
     private var lastOutput: Mozc_Commands_Output?
 
     /// mozc `Candidate.id` values (not `.index` — see
@@ -222,7 +223,7 @@ final class YanagiInputController: IMKInputController {
                 subCandidateFocusedIndex = nil
                 subCandidateParentOutput = nil
             }
-        } else if keyEvent.specialKey == .right, keyEvent.modifierKeys.isEmpty,
+        } else if !liveConversion.isPreviewing, keyEvent.specialKey == .right, keyEvent.modifierKeys.isEmpty,
             let lastOutput,
             // Give Mozc the arrow if there is another segment to the right.
             !isConverting || lastOutput.preedit.segment.last?.annotation == .highlight,
@@ -242,8 +243,11 @@ final class YanagiInputController: IMKInputController {
             : nil
         let deadline = MozcBridge.inputDeadline()
         var output: Mozc_Commands_Output
+        let wasPreviewing = liveConversion.isPreviewing
         do {
-            output = try MozcBridge.sendKey(keyEvent, session: sessionID, precedingText: precedingText, deadline: deadline)
+            output = try liveConversion.handle(keyEvent, previous: lastOutput, enabled: YanagiSettings.shared.liveConversion) { key in
+                try MozcBridge.sendKey(key, session: sessionID, precedingText: precedingText, deadline: deadline)
+            }
         } catch {
             let hadComposition = lastOutput?.preedit.segment.isEmpty == false
             discardSession(after: error, client: client)
@@ -269,7 +273,7 @@ final class YanagiInputController: IMKInputController {
         // doc comment for why the very first repeat must not trigger it.
         let isCandidateNavigation = [.space, .up, .down].contains(keyEvent.specialKey)
         let initialFocusedIndex = output.candidateWindow.hasFocusedIndex ? output.candidateWindow.focusedIndex : nil
-        if isCandidateNavigation, output.hasCandidateWindow,
+        if !wasPreviewing, isCandidateNavigation, output.hasCandidateWindow,
             initialFocusedIndex != nil, initialFocusedIndex == lastFocusedIndex
         {
             // The stalled candidate itself has further variants ("その
@@ -311,7 +315,7 @@ final class YanagiInputController: IMKInputController {
             }
             autoAdvanceCount += 1
         }
-        lastFocusedIndex = output.candidateWindow.hasFocusedIndex ? output.candidateWindow.focusedIndex : nil
+        lastFocusedIndex = !liveConversion.isPreviewing && output.candidateWindow.hasFocusedIndex ? output.candidateWindow.focusedIndex : nil
         lastOutput = output
 
         apply(output, client: client)
@@ -401,6 +405,7 @@ final class YanagiInputController: IMKInputController {
     }
 
     private func resetCandidateState() {
+        liveConversion = MozcLiveConversion()
         // Commit always ends candidate selection; without this, a stale
         // focusedIndex from before the commit could coincidentally match
         // the next composition's first focusedIndex and be mistaken by
@@ -873,7 +878,9 @@ final class YanagiInputController: IMKInputController {
             )
         }
 
-        if output.hasCandidateWindow, !output.candidateWindow.candidate.isEmpty {
+        let hidesLiveCandidates = YanagiSettings.shared.liveConversion
+            && (liveConversion.isPreviewing || !output.candidateWindow.hasFocusedIndex)
+        if !hidesLiveCandidates, output.hasCandidateWindow, !output.candidateWindow.candidate.isEmpty {
             candidateWindow.show(output, belowCaret: caretRect(client: client))
         } else {
             candidateWindow.hide()

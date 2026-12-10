@@ -55,6 +55,7 @@ struct SettingsView: View {
             }
 
             Section("Conversion") {
+                Toggle("Live Conversion", isOn: $settings.liveConversion)
                 if let mozcConfig {
                     // Toggle descriptions use a short noun-phrase label
                     // plus a gray caption underneath, matching how System

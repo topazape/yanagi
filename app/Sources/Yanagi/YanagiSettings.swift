@@ -15,6 +15,7 @@ final class YanagiSettings: ObservableObject {
     static let shared = YanagiSettings()
 
     private enum Keys {
+        static let liveConversion = "YanagiLiveConversion"
         static let candidateFontSize = "YanagiCandidateFontSize"
     }
 
@@ -35,8 +36,13 @@ final class YanagiSettings: ObservableObject {
         }
     }
 
+    @Published var liveConversion: Bool {
+        didSet { defaults.set(liveConversion, forKey: Keys.liveConversion) }
+    }
+
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
+        self.liveConversion = defaults.bool(forKey: Keys.liveConversion)
         let stored = defaults.object(forKey: Keys.candidateFontSize) as? Double
         let raw = stored ?? Self.defaultCandidateFontSize
         self.candidateFontSize = Swift.min(
