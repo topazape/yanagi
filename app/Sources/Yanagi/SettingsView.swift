@@ -1,6 +1,4 @@
-// SettingsView — #39: contents of the settings window's "General" tab
-// (see SettingsRootView; the user dictionary tab is #40's
-// UserDictionaryView).
+// General settings for Yanagi.
 //
 // Observes YanagiSettings.shared / RecentEmojiStore.shared directly via
 // @ObservedObject, following the existing *.shared pattern (see

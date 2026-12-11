@@ -1,11 +1,3 @@
-// SettingsRootView — #39/#40: tab switcher for the whole settings
-// window.
-//
-// "General" (SettingsView, a handful of toggles/sliders) and "User
-// Dictionary" (UserDictionaryView, dictionary availability) are
-// different enough in nature that they're split into separate tabs
-// rather than crammed into one Form.
-
 import AppKit
 import SwiftUI
 
@@ -33,8 +25,6 @@ struct SettingsRootView: View {
             TabView {
                 SettingsView()
                     .tabItem { Label("General", systemImage: "gearshape") }
-                UserDictionaryView()
-                    .tabItem { Label("User Dictionary", systemImage: "character.book.closed") }
             }
         }
         // min/ideal instead of a fixed frame, so this doesn't override
