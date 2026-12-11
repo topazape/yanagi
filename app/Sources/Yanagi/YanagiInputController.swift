@@ -1,17 +1,7 @@
-// YanagiInputController — M2: real conversion via mozc_server.
-//
-// M1 held its own romaji buffer and a local RomajiConverter table with no
-// real conversion. M2 drops both: every key event is forwarded to
-// mozc_server as-is (via MozcBridge/MozcClient) and this class only renders whatever `Output` comes back —
-// committed text via `insertText`, preedit via `setMarkedText`, and
-// candidates via CandidateWindowController. mozc_server's own session
-// state machine already implements what Space / arrow keys / Enter /
-// Escape do; there is no local keymap to get right or wrong here.
-//
 import Cocoa
 import InputMethodKit
+import YanagiConversionProto
 import YanagiMozcIPC
-import YanagiMozcProto
 
 @objc(YanagiInputController)
 final class YanagiInputController: IMKInputController {
@@ -27,36 +17,6 @@ final class YanagiInputController: IMKInputController {
 
     private let candidateWindow = CandidateWindowController()
 
-    /// The `CandidateWindow.focusedIndex` from the most recently applied
-    /// `Output`, used by `handle(_:client:)`'s auto-advance loop to spot
-    /// mozc's end-of-list stall — see there. `nil` whenever no candidate
-    /// is focused (matches `CandidateListState.focusedID`'s own
-    /// `hasFocusedIndex` gating), so a fresh composition after a commit
-    /// can never be mistaken for a stall still in progress.
-    private var lastFocusedIndex: UInt32?
-
-    /// How many *real* (not auto-advanced) keystrokes in a row have
-    /// reported the same `focusedIndex` as the one before. The first
-    /// keystroke that lands on the last real candidate is never a
-    /// repeat (`lastFocusedIndex` was different), so it's always shown
-    /// as-is — the user can see and select it normally. Auto-advance
-    /// used to fire on the very next keystroke, the first *repeat*,
-    /// which meant one further press silently jumped clear past the
-    /// last candidate to the first with no chance to notice or act on
-    /// it in between. Requiring `repeatGraceThreshold` repeats first
-    /// gives that one candidate a real keystroke's worth of standing
-    /// still before anything starts skipping.
-    private var repeatedFocusStreak = 0
-    private static let repeatGraceThreshold = 2
-
-    /// Safety net for the auto-advance loop below, not an expected trip
-    /// count — the stall itself was verified (against the raw protocol)
-    /// to last exactly `CandidateWindow.pageSize` (9 by default) more
-    /// presses of the same key. Generous margin in case that assumption
-    /// doesn't hold for some case not yet seen; without a cap, a case
-    /// where it never resolves would hang key handling in a loop.
-    private static let maxAutoAdvance = 20
-
     // Official Mozc avoids these hosts because document access can crash
     // or block while retrieving the selection or its surrounding text.
     private static let unsupportedContextClients: Set<String> = [
@@ -66,59 +26,10 @@ final class YanagiInputController: IMKInputController {
         "com.evernote.Evernote",
     ]
 
-    /// The most recently applied `Output`, used to check
-    /// `candidateWindow.hasSubCandidateWindow` before forwarding a Right
-    /// arrow press — see `handle(_:client:)`'s sub-candidate entry point.
-    private var liveConversion = MozcLiveConversion()
-    private var lastOutput: Mozc_Commands_Output?
-
-    /// mozc `Candidate.id` values (not `.index` — see
-    /// `CandidateListState.Candidate`) of the cascading sub-candidate
-    /// window currently being browsed (e.g. "そのほかの文字種"'s
-    /// half/full-width variants), and which one is locally focused.
-    /// `nil` outside of that mode.
-    ///
-    /// mozc's protocol has no keyboard-navigable notion of this state —
-    /// verified against the raw protocol that sending the Right arrow
-    /// key itself, from a candidate with `hasSubCandidateWindow`, just
-    /// closes the whole candidate window. `SessionCommand.
-    /// SELECT_CANDIDATE` with an explicit id — the mouse-click path per
-    /// its own doc comment in commands.proto — is the only way in. So
-    /// once entered (see `enterSubCandidateMode`), this state is tracked
-    /// and driven entirely client-side; mozc's own session is left
-    /// completely alone until `commitSubCandidate` issues that command.
-    private var subCandidateIDs: [Int32] = []
-    private var subCandidateFocusedIndex: Int?
-    /// The parent `Output` whose focused candidate had the sub-window —
-    /// restored to redisplay the parent list on exiting (Left/Escape),
-    /// and its `subCandidateWindow.candidate` re-read on every
-    /// `moveSubCandidateFocus` to render the sub-list itself.
-    private var subCandidateParentOutput: Mozc_Commands_Output?
-
-    /// M4 (#19): the current ":"-triggered emoji shortcode search query
-    /// (see `EmojiShortcodeDictionary`), *not* including the leading
-    /// ":" itself — `""` right after entering the mode, appended to on
-    /// every printable keystroke. `nil` outside of shortcode search
-    /// entirely; that's the mode's own on/off switch, checked first
-    /// thing in `handle(_:client:)`. Same "entirely client-side, mozc's
-    /// session never touched" approach as `subCandidateIDs` above — this
-    /// is a client-only feature mozc's OSS build has no notion of at
-    /// all, not something being shadowed from its own session state.
+    private var display = Dojou_Ime_V1_DisplayState()
     private var shortcodeQuery: String?
-    /// `EmojiShortcodeDictionary.shared.search(shortcodeQuery)`'s result,
-    /// recomputed on every buffer change (append/backspace) — this is
-    /// what `CandidateListState.updateShortcodeCandidates` renders and
-    /// what `shortcodeFocusedIndex` indexes into.
     private var shortcodeMatches: [String] = []
-    /// Position within `shortcodeMatches` the grid is focused on. `nil`
-    /// only when `shortcodeMatches` is empty (no match, or query still
-    /// empty) — mirrors `CandidateListState.focusedID`'s own
-    /// `hasFocusedIndex` gating.
     private var shortcodeFocusedIndex: Int?
-    /// The ":" keystroke that enters shortcode search — `keyEvent.keyCode`
-    /// is the Unicode scalar value for any non-special key (see
-    /// MozcKeyEventMapping), so this is what a literal ":" arrives as.
-    private static let shortcodeSearchTriggerKeyCode = UnicodeScalar(":").value
 
     override func activateServer(_ sender: Any!) {
         super.activateServer(sender)
@@ -137,10 +48,10 @@ final class YanagiInputController: IMKInputController {
                 if !Task.isCancelled { self?.connectionTask = nil }
             }
             do {
-                let id = try await MozcBridge.createSession()
+                let id = try await ConversionBridge.open(legacyLiveConversion: YanagiSettings.shared.legacyLiveConversion)
                 guard !Task.isCancelled, let self else {
                     // The focus may have changed while dojou was opening the session.
-                    MozcBridge.deleteSession(id)
+                    ConversionBridge.close(id)
                     return
                 }
                 self.sessionID = id
@@ -149,7 +60,7 @@ final class YanagiInputController: IMKInputController {
                 // A focus change canceled the connection before it was sent.
             } catch {
                 Self.deferConnectionAttempts()
-                NSLog("Yanagi: failed to create Mozc session: \(error)")
+                NSLog("Yanagi: failed to open conversion context: \(error)")
                 if !Task.isCancelled { self?.connectionFailed = true }
             }
         }
@@ -167,10 +78,10 @@ final class YanagiInputController: IMKInputController {
         }
         candidateWindow.hide()
         if let sessionID {
-            MozcBridge.deleteSession(sessionID)
+            ConversionBridge.close(sessionID)
         }
         sessionID = nil
-        lastOutput = nil
+        display = Dojou_Ime_V1_DisplayState()
         resetCandidateState()
         super.deactivateServer(sender)
     }
@@ -178,155 +89,45 @@ final class YanagiInputController: IMKInputController {
     override func handle(_ event: NSEvent!, client sender: Any!) -> Bool {
         guard let event, event.type == .keyDown else { return false }
         guard let client = sender as? IMKTextInput else { return false }
-        // Mozc highlights the active segment during conversion and while
-        // navigating predictions. Unselected suggestions have no highlight.
-        let isConverting = lastOutput?.preedit.hasHighlightedPosition == true
-        guard let keyEvent = MozcKeyEventMapping.keyEvent(for: event, isConverting: isConverting) else {
-            return false
-        }
+        guard let key = ConversionKeyEventMapping.keyEvent(for: event) else { return false }
         guard let sessionID else {
             connectIfNeeded()
             return false
         }
         if shortcodeQuery != nil {
-            return handleShortcodeSearchKey(keyEvent, client: client)
-        }
-
-        if subCandidateFocusedIndex != nil {
-            let deadline = MozcBridge.inputDeadline()
-            switch keyEvent.specialKey {
-            case .down, .space:
-                // Space advances the *parent* candidate list too (it's
-                // conversion-cycling's own next-candidate key, distinct
-                // from Down's prediction-cycling — see
-                // CandidateListState.update's doc comment) — the sub-
-                // candidate list only has one navigation model, so both
-                // keys drive it the same way here.
-                moveSubCandidateFocus(by: 1, keyEvent: keyEvent, session: sessionID, client: client, deadline: deadline)
-                return true
-            case .up:
-                moveSubCandidateFocus(by: -1, keyEvent: keyEvent, session: sessionID, client: client, deadline: deadline)
-                return true
-            case .enter:
-                commitSubCandidate(session: sessionID, client: client, deadline: deadline)
-                return true
-            case .left where keyEvent.modifierKeys.isEmpty, .escape:
-                exitSubCandidateMode(client: client)
-                return true
-            default:
-                // Not a sub-cascade key — drop the local state and let
-                // it fall through to mozc normally below. Safe: mozc's
-                // own session was never touched while browsing the
-                // sub-list, only queried for its (already-cached)
-                // subCandidateWindow contents.
-                subCandidateIDs = []
-                subCandidateFocusedIndex = nil
-                subCandidateParentOutput = nil
+            if key.modifiers.contains(.control) ||
+                (key.modifiers.contains(.shift) && [.keyLeft, .keyRight].contains(key.namedKey)) {
+                return false
             }
-        } else if !liveConversion.isPreviewing, keyEvent.specialKey == .right, keyEvent.modifierKeys.isEmpty,
-            let lastOutput,
-            // Give Mozc the arrow if there is another segment to the right.
-            !isConverting || lastOutput.preedit.segment.last?.annotation == .highlight,
-            lastOutput.candidateWindow.hasFocusedIndex,
-            lastOutput.candidateWindow.hasSubCandidateWindow
-        {
-            enterSubCandidateMode(from: lastOutput, client: client)
-            return true
-        } else if isShortcodeSearchTrigger(keyEvent) {
+            return handleShortcodeSearchKey(key, client: client)
+        }
+        if key.character == ":", key.modifiers.allSatisfy({ $0 == .shift }), !display.hasPreedit {
             enterShortcodeSearchMode(client: client)
             return true
         }
 
-        // Mozc captures the context before transitioning from idle to composition.
-        let precedingText = keyEvent.hasKeyCode && lastOutput?.preedit.segment.isEmpty != false
-            ? readPrecedingText(from: client)
-            : nil
-        let deadline = MozcBridge.inputDeadline()
-        var output: Mozc_Commands_Output
-        let wasPreviewing = liveConversion.isPreviewing
+        var request = Dojou_Ime_V1_ApplyRequest()
+        request.contextID = sessionID
+        request.key = key
+        if !key.character.isEmpty, !key.modifiers.contains(.control), !display.hasPreedit,
+            let surrounding = readSurroundingText(from: client) {
+            request.surrounding = surrounding
+        }
         do {
-            output = try liveConversion.handle(keyEvent, previous: lastOutput, enabled: YanagiSettings.shared.liveConversion) { key in
-                try MozcBridge.sendKey(key, session: sessionID, precedingText: precedingText, deadline: deadline)
-            }
+            let response = try ConversionBridge.apply(request)
+            apply(response, client: client)
+            return response.consumed
         } catch {
-            let hadComposition = lastOutput?.preedit.segment.isEmpty == false
+            let hadComposition = display.hasPreedit
             discardSession(after: error, client: client)
             return hadComposition
         }
-
-        // mozc_server holds focusedIndex on the last real candidate for
-        // CandidateWindow.pageSize (9 by default) more presses of the
-        // same navigation key before wrapping to the first candidate —
-        // verified against the raw protocol, independent of anything in
-        // this app's rendering (see the CandidateListState.focusedID
-        // doc comment). Left alone, that reads as up to 9 keystrokes of
-        // dead input, which is exactly the kind of legacy-IME wart yanagi
-        // is meant to not have (README's positioning vs Google
-        // 日本語入力). Silently replaying the same keyEvent while
-        // focusedIndex doesn't move collapses that dead zone into one
-        // immediate transition. This is a deliberate, narrow exception
-        // to this file's "no local keymap" rule above — it doesn't
-        // change *what* any key does, only how many times mozc's own
-        // state machine has to be asked before its answer changes.
-        //
-        // repeatedFocusStreak gates *when* that kicks in — see its own
-        // doc comment for why the very first repeat must not trigger it.
-        let isCandidateNavigation = [.space, .up, .down].contains(keyEvent.specialKey)
-        let initialFocusedIndex = output.candidateWindow.hasFocusedIndex ? output.candidateWindow.focusedIndex : nil
-        if !wasPreviewing, isCandidateNavigation, output.hasCandidateWindow,
-            initialFocusedIndex != nil, initialFocusedIndex == lastFocusedIndex
-        {
-            // The stalled candidate itself has further variants ("その
-            // ほかの文字種" and similar, e.g. half/full-width) — the
-            // repeat press isn't dead input to wait out, there's
-            // somewhere for it to go. Descend into the sub-candidates
-            // immediately, the same place Right arrow leads to
-            // explicitly (see enterSubCandidateMode), so continuing to
-            // press the same navigation key reads as the list simply
-            // continuing rather than requiring a different key. No
-            // repeatGraceThreshold delay here, unlike the plain-stall
-            // case below: this isn't a silent skip past something the
-            // user might have wanted to select, it's revealing more of
-            // what's conceptually the same list.
-            if output.candidateWindow.hasFocusedIndex, output.candidateWindow.hasSubCandidateWindow {
-                lastFocusedIndex = output.candidateWindow.focusedIndex
-                lastOutput = output
-                enterSubCandidateMode(from: output, client: client)
-                return true
-            }
-            repeatedFocusStreak += 1
-        } else {
-            repeatedFocusStreak = 0
-        }
-
-        var autoAdvanceCount = 0
-        while repeatedFocusStreak >= Self.repeatGraceThreshold,
-            output.hasCandidateWindow,
-            output.candidateWindow.hasFocusedIndex,
-            output.candidateWindow.focusedIndex == lastFocusedIndex,
-            autoAdvanceCount < Self.maxAutoAdvance,
-            DispatchTime.now() < deadline
-        {
-            do {
-                output = try MozcBridge.sendKey(keyEvent, session: sessionID, deadline: deadline)
-            } catch {
-                discardSession(after: error, client: client)
-                return true
-            }
-            autoAdvanceCount += 1
-        }
-        lastFocusedIndex = !liveConversion.isPreviewing && output.candidateWindow.hasFocusedIndex ? output.candidateWindow.focusedIndex : nil
-        lastOutput = output
-
-        apply(output, client: client)
-        return output.consumed
     }
 
-    private func readPrecedingText(from client: IMKTextInput) -> String? {
+    private func readSurroundingText(from client: IMKTextInput) -> Dojou_Ime_V1_SurroundingText? {
         if let bundleID = client.bundleIdentifier(), Self.unsupportedContextClients.contains(bundleID) {
             return nil
         }
-        // Match upstream Mozc's limits for synchronous document access.
         let documentLength = client.length()
         guard (0...1_000).contains(documentLength) else { return nil }
         let selection = client.selectedRange()
@@ -334,18 +135,31 @@ final class YanagiInputController: IMKInputController {
             (0...(documentLength - selection.location)).contains(selection.length)
         else { return nil }
 
-        // A known empty prefix clears Mozc's stale context. Nil leaves it alone.
-        guard selection.location > 0 else { return "" }
-        let length = min(selection.location, 20)
-        let range = NSRange(location: selection.location - length, length: length)
-        // A host may adjust the range at a UTF-16 boundary.
-        var actualRange = range
-        guard let text = client.string(from: range, actualRange: &actualRange),
-            (1...length).contains(actualRange.length),
-            actualRange.location == selection.location - actualRange.length,
-            text.utf16.count == actualRange.length
-        else { return nil }
-        return text
+        func text(at range: NSRange, endingAt offset: Int? = nil) -> String? {
+            guard range.length > 0 else { return "" }
+            var actual = range
+            guard let text = client.string(from: range, actualRange: &actual),
+                (1...range.length).contains(actual.length), text.utf16.count == actual.length
+            else { return nil }
+            if let offset {
+                guard actual.location == offset - actual.length else { return nil }
+            } else {
+                guard actual.location == range.location else { return nil }
+            }
+            return text
+        }
+
+        let start = selection.location
+        let end = start + selection.length
+        let beforeLength = min(start, 20)
+        var surrounding = Dojou_Ime_V1_SurroundingText()
+        if let before = text(at: NSRange(location: start - beforeLength, length: beforeLength), endingAt: start) {
+            surrounding.before = before
+        }
+        if let after = text(at: NSRange(location: end, length: min(documentLength - end, 20))) {
+            surrounding.after = after
+        }
+        return surrounding.hasBefore || surrounding.hasAfter ? surrounding : nil
     }
 
     override func commitComposition(_ sender: Any!) {
@@ -386,240 +200,37 @@ final class YanagiInputController: IMKInputController {
         SettingsWindowController.shared.show()
     }
 
-    /// Forces mozc_server to submit whatever composition is pending
-    /// (SessionCommand.SUBMIT — see MozcClient.submit) and renders the
-    /// result. Shared by commitComposition(_:), which IMKit calls when
-    /// the app forces an end to the input session, and deactivateServer,
-    /// which doesn't get a separate commit callback of its own.
     private func flush(client: IMKTextInput) {
         guard let sessionID else { return }
+        var request = Dojou_Ime_V1_ApplyRequest()
+        request.contextID = sessionID
+        request.commit = .init()
         do {
-            let output = try MozcBridge.submit(session: sessionID, deadline: MozcBridge.inputDeadline())
-            lastOutput = output
-            apply(output, client: client)
+            apply(try ConversionBridge.apply(request), client: client)
+            resetCandidateState()
         } catch {
             discardSession(after: error, client: client)
-            return
         }
-        resetCandidateState()
     }
 
     private func resetCandidateState() {
-        liveConversion = MozcLiveConversion()
-        // Commit always ends candidate selection; without this, a stale
-        // focusedIndex from before the commit could coincidentally match
-        // the next composition's first focusedIndex and be mistaken by
-        // handle(_:client:)'s auto-advance loop for a stall already in
-        // progress.
-        lastFocusedIndex = nil
-        repeatedFocusStreak = 0
-        subCandidateIDs = []
-        subCandidateFocusedIndex = nil
-        subCandidateParentOutput = nil
         shortcodeQuery = nil
         shortcodeMatches = []
         shortcodeFocusedIndex = nil
     }
 
     private func discardSession(after error: Error, client: IMKTextInput) {
-        NSLog("Yanagi: lost Mozc session: \(error)")
-        let abandonedSession = sessionID
+        NSLog("Yanagi: lost conversion context: \(error)")
+        if let sessionID { ConversionBridge.close(sessionID) }
         sessionID = nil
         connectionFailed = true
-        // A stale ID can be replaced as soon as the server is answering.
-        switch error as? MozcClient.MozcError {
-        case .sessionFailure?: break
-        default:
+        if case .invalidContext? = error as? ConversionClient.Failure {
+            connectIfNeeded()
+        } else {
             Self.deferConnectionAttempts()
         }
-        if let abandonedSession { MozcBridge.deleteSession(abandonedSession) }
-        lastOutput = nil
         resetCandidateState()
-        apply(Mozc_Commands_Output(), client: client)
-    }
-
-    /// Enters cascading sub-candidate browsing (`output.candidateWindow.
-    /// subCandidateWindow`) — see `subCandidateIDs`'s doc comment for why
-    /// this is entirely client-side from here on.
-    private func enterSubCandidateMode(from output: Mozc_Commands_Output, client: IMKTextInput) {
-        let subCandidates = output.candidateWindow.subCandidateWindow.candidate
-        guard !subCandidates.isEmpty else { return }
-        subCandidateIDs = subCandidates.map(\.id)
-        subCandidateFocusedIndex = 0
-        subCandidateParentOutput = output
-        renderSubCandidates(client: client)
-    }
-
-    /// Neither direction wraps *within* the sub-candidate list itself —
-    /// both ends hand off to the parent list instead, so the whole
-    /// thing (main candidates → sub-candidates → back to the first main
-    /// candidate) reads as one continuous loop, matching how entering
-    /// is now just "keep pressing the same key" (see
-    /// `handle(_:client:)`'s stall-with-subCandidateWindow branch).
-    /// Moving up past the first sub-candidate returns to right where
-    /// the parent list was left, at no cost — mozc's own session was
-    /// never touched while browsing. Moving down past the last one is
-    /// the harder direction: mozc's session is still sitting on the
-    /// same stalled focusedIndex it was at on entry, so getting back to
-    /// the first main candidate means resuming its own stall countdown
-    /// — see `exitSubCandidateModeAndWrapToStart`.
-    private func moveSubCandidateFocus(by delta: Int, keyEvent: Mozc_Commands_KeyEvent, session: UInt64, client: IMKTextInput, deadline: DispatchTime) {
-        guard let index = subCandidateFocusedIndex, !subCandidateIDs.isEmpty else { return }
-        let newIndex = index + delta
-        if newIndex < 0 {
-            exitSubCandidateMode(client: client)
-            return
-        }
-        if newIndex >= subCandidateIDs.count {
-            exitSubCandidateModeAndWrapToStart(keyEvent: keyEvent, session: session, client: client, deadline: deadline)
-            return
-        }
-        subCandidateFocusedIndex = newIndex
-        renderSubCandidates(client: client)
-    }
-
-    /// Continuing forward past the last sub-candidate completes the
-    /// "one continuous list" loop back to the first main candidate,
-    /// instead of looping within the sub-candidates alone — see
-    /// `moveSubCandidateFocus`'s doc comment. mozc's own session was
-    /// left completely untouched while sub-candidates were being
-    /// browsed, so it's still sitting on the exact same stalled
-    /// focusedIndex it reported on entry; replaying the same key here
-    /// drives it the rest of the way through its own
-    /// `CandidateWindow.pageSize`-bounded stall, the same mechanism
-    /// `handle(_:client:)`'s own end-of-list auto-advance loop uses.
-    private func exitSubCandidateModeAndWrapToStart(keyEvent: Mozc_Commands_KeyEvent, session: UInt64, client: IMKTextInput, deadline: DispatchTime) {
-        guard let stalledOutput = subCandidateParentOutput, stalledOutput.candidateWindow.hasFocusedIndex else {
-            exitSubCandidateMode(client: client)
-            return
-        }
-        let stalledIndex = stalledOutput.candidateWindow.focusedIndex
-        subCandidateIDs = []
-        subCandidateFocusedIndex = nil
-        subCandidateParentOutput = nil
-
-        var output = stalledOutput
-        var advanceCount = 0
-        while output.candidateWindow.hasFocusedIndex,
-            output.candidateWindow.focusedIndex == stalledIndex,
-            advanceCount < Self.maxAutoAdvance,
-            DispatchTime.now() < deadline
-        {
-            do {
-                output = try MozcBridge.sendKey(keyEvent, session: session, deadline: deadline)
-            } catch {
-                discardSession(after: error, client: client)
-                return
-            }
-            advanceCount += 1
-        }
-        lastFocusedIndex = output.candidateWindow.hasFocusedIndex ? output.candidateWindow.focusedIndex : nil
-        lastOutput = output
-        repeatedFocusStreak = 0
-        apply(output, client: client)
-    }
-
-    private func renderSubCandidates(client: IMKTextInput) {
-        guard let subCandidateParentOutput, let subCandidateFocusedIndex else { return }
-        let subCandidates = subCandidateParentOutput.candidateWindow.subCandidateWindow.candidate
-        candidateWindow.showSubCandidates(
-            subCandidates,
-            focusedIndex: subCandidateFocusedIndex,
-            belowCaret: caretRect(client: client)
-        )
-        if subCandidates.indices.contains(subCandidateFocusedIndex) {
-            previewSubCandidate(subCandidates[subCandidateFocusedIndex], in: subCandidateParentOutput, client: client)
-        }
-    }
-
-    /// Shows the locally-focused sub-candidate in the text field itself
-    /// (the underlined preview text), not just in the sub-candidate
-    /// window's own list — without this, moving through "そのほかの
-    /// 文字種" and its like changed what was highlighted in the popup
-    /// but never what the user actually saw being composed, since
-    /// mozc's own session (and therefore its `preedit`) is never
-    /// touched while browsing (see `subCandidateIDs`'s doc comment).
-    /// Substitutes the candidate's text into a *copy* of the parent
-    /// output's preedit — specifically the segment currently under
-    /// conversion (`Segment.Annotation.highlight`, the same one
-    /// `markedText(for:)` gives the "active segment" styling to) — and
-    /// renders that, exactly like `apply(_:client:)` would for a real
-    /// `Output`. `exitSubCandidateMode` undoes this by re-applying the
-    /// real, unmodified `parentOutput` when backing out without
-    /// selecting.
-    private func previewSubCandidate(_ candidate: Mozc_Commands_CandidateWindow.Candidate, in parentOutput: Mozc_Commands_Output, client: IMKTextInput) {
-        guard let highlightIndex = parentOutput.preedit.segment.firstIndex(where: { $0.annotation == .highlight })
-        else { return }
-        var preedit = parentOutput.preedit
-        preedit.segment[highlightIndex].value = candidate.value
-        let text = markedText(for: preedit)
-        client.setMarkedText(
-            text,
-            selectionRange: NSRange(location: text.length, length: 0),
-            replacementRange: NSRange(location: NSNotFound, length: 0)
-        )
-    }
-
-    /// Commits the locally-focused sub-candidate: `SELECT_CANDIDATE`
-    /// (the mouse-click equivalent — see `subCandidateIDs`'s doc
-    /// comment) moves it into the preedit and closes the sub-window,
-    /// verified against the raw protocol to *not* itself commit, so a
-    /// normal `SUBMIT` follows, exactly like Enter would on the parent
-    /// list.
-    private func commitSubCandidate(session: UInt64, client: IMKTextInput, deadline: DispatchTime) {
-        guard let index = subCandidateFocusedIndex, subCandidateIDs.indices.contains(index) else {
-            exitSubCandidateMode(client: client)
-            return
-        }
-        let id = subCandidateIDs[index]
-        subCandidateIDs = []
-        subCandidateFocusedIndex = nil
-        subCandidateParentOutput = nil
-        do {
-            var select = Mozc_Commands_SessionCommand()
-            select.type = .selectCandidate
-            select.id = id
-            _ = try MozcBridge.sendCommand(select, session: session, deadline: deadline)
-            let output = try MozcBridge.submit(session: session, deadline: deadline)
-            lastOutput = output
-            lastFocusedIndex = nil
-            repeatedFocusStreak = 0
-            apply(output, client: client)
-        } catch {
-            discardSession(after: error, client: client)
-        }
-    }
-
-    /// Backs out of sub-candidate browsing (Left/Escape) without
-    /// committing anything, restoring the parent candidate list — mozc's
-    /// own session was never touched while browsing, so there's nothing
-    /// to undo there. Goes through `apply(_:client:)`, not just
-    /// `candidateWindow.show`, so the text-field preview
-    /// `previewSubCandidate` overwrote gets put back to the real,
-    /// unmodified parent preedit too.
-    private func exitSubCandidateMode(client: IMKTextInput) {
-        let parentOutput = subCandidateParentOutput
-        subCandidateIDs = []
-        subCandidateFocusedIndex = nil
-        subCandidateParentOutput = nil
-        if let parentOutput {
-            apply(parentOutput, client: client)
-        } else {
-            candidateWindow.hide()
-        }
-    }
-
-    /// True for a bare ":" keystroke while nothing is currently being
-    /// composed — the Slack/GitHub-style entry point into shortcode
-    /// search (#19). Gated on preedit being empty so ordinary Japanese
-    /// input keeps working exactly as before: a ":" typed *during*
-    /// composition still reaches mozc below and converts to the
-    /// fullwidth "：" candidate, same as always. `lastOutput` is the
-    /// only place preedit state lives client-side; no `Output` yet
-    /// (fresh session) reads the same as an empty one.
-    private func isShortcodeSearchTrigger(_ keyEvent: Mozc_Commands_KeyEvent) -> Bool {
-        guard keyEvent.hasKeyCode, keyEvent.keyCode == Self.shortcodeSearchTriggerKeyCode else { return false }
-        return lastOutput?.preedit.segment.isEmpty ?? true
+        apply(Dojou_Ime_V1_ApplyResponse(), client: client)
     }
 
     /// Enters shortcode search with an empty query — nothing to match
@@ -636,15 +247,13 @@ final class YanagiInputController: IMKInputController {
     }
 
     /// Routes every keystroke while shortcode search is active (i.e.
-    /// `shortcodeQuery != nil`) — mozc's session is never sent anything
-    /// here, mirroring `subCandidateIDs`'s doc comment: this is a
-    /// client-only feature, not shadowing mozc's own state.
-    private func handleShortcodeSearchKey(_ keyEvent: Mozc_Commands_KeyEvent, client: IMKTextInput) -> Bool {
-        switch keyEvent.specialKey {
-        case .enter:
+    /// `shortcodeQuery != nil`). This search stays in Yanagi.
+    private func handleShortcodeSearchKey(_ keyEvent: Dojou_Ime_V1_KeyEvent, client: IMKTextInput) -> Bool {
+        switch keyEvent.namedKey {
+        case .keyEnter:
             commitShortcodeCandidate(client: client)
             return true
-        case .tab:
+        case .keyTab:
             // On an empty query, Tab browses the full emoji list instead
             // of committing — the discoverable-picker entry point (#19
             // follow-up). A non-empty query already has real matches to
@@ -656,42 +265,31 @@ final class YanagiInputController: IMKInputController {
                 commitShortcodeCandidate(client: client)
             }
             return true
-        case .escape:
+        case .keyEscape:
             commitShortcodeQueryAsLiteralText(client: client)
             return true
-        case .backspace:
+        case .keyBackspace:
             deleteLastShortcodeQueryCharacter(client: client)
             return true
-        case .left:
+        case .keyLeft:
             moveShortcodeFocus(by: -1, client: client)
             return true
-        case .right:
+        case .keyRight:
             moveShortcodeFocus(by: 1, client: client)
             return true
-        case .up:
+        case .keyUp:
             moveShortcodeFocus(by: -CandidateListView.gridColumnCount, client: client)
             return true
-        case .down:
+        case .keyDown:
             moveShortcodeFocus(by: CandidateListView.gridColumnCount, client: client)
             return true
         default:
             break
         }
 
-        // Printable ASCII appended to the query. `keyEvent.keyCode` is
-        // already the Unicode scalar value for anything that isn't a
-        // special key — see MozcKeyEventMapping — so this covers exactly
-        // what would otherwise have been forwarded to mozc as ordinary
-        // text input.
-        guard keyEvent.hasKeyCode, let scalar = Unicode.Scalar(keyEvent.keyCode) else {
-            // Not something shortcode search understands (a modifier-only
-            // event or similar that still made it past
-            // MozcKeyEventMapping). Swallow rather than falling through
-            // to mozc — its session was never touched while this mode is
-            // active, so there's nothing coherent to hand it mid-buffer.
-            return true
+        if let character = keyEvent.character.first {
+            appendToShortcodeQuery(character, client: client)
         }
-        appendToShortcodeQuery(Character(scalar), client: client)
         return true
     }
 
@@ -858,59 +456,41 @@ final class YanagiInputController: IMKInputController {
         )
     }
 
-    private func apply(_ output: Mozc_Commands_Output, client: IMKTextInput) {
-        if !output.result.value.isEmpty {
-            client.insertText(output.result.value, replacementRange: NSRange(location: NSNotFound, length: 0))
+    private func apply(_ response: Dojou_Ime_V1_ApplyResponse, client: IMKTextInput) {
+        let replacement = NSRange(location: NSNotFound, length: 0)
+        for text in response.committedText {
+            client.insertText(text, replacementRange: replacement)
         }
 
-        if output.preedit.segment.isEmpty {
-            client.setMarkedText(
-                "",
-                selectionRange: NSRange(location: 0, length: 0),
-                replacementRange: NSRange(location: NSNotFound, length: 0)
-            )
-        } else {
-            let selection = NSRange(location: Int(output.preedit.cursor), length: 0)
-            client.setMarkedText(
-                markedText(for: output.preedit),
-                selectionRange: selection,
-                replacementRange: NSRange(location: NSNotFound, length: 0)
-            )
-        }
-
-        let hidesLiveCandidates = YanagiSettings.shared.liveConversion
-            && (liveConversion.isPreviewing || !output.candidateWindow.hasFocusedIndex)
-        if !hidesLiveCandidates, output.hasCandidateWindow, !output.candidateWindow.candidate.isEmpty {
-            candidateWindow.show(output, belowCaret: caretRect(client: client))
-        } else {
-            candidateWindow.hide()
-        }
-    }
-
-    /// Renders `preedit.segment` as an attributed string so the segment
-    /// currently under operation (`Segment.Annotation.highlight`) reads as
-    /// visually distinct from the rest — plain `joined()` gave every
-    /// segment the same underline, making it unclear which one arrow-key
-    /// reconversion was about to affect (#7). Mirrors how Mozc's own
-    /// renderer treats these two annotations: a thick underline plus a
-    /// selection-colored background for the active segment, a thin
-    /// underline for everything else.
-    private func markedText(for preedit: Mozc_Commands_Preedit) -> NSAttributedString {
-        let text = NSMutableAttributedString()
-        for segment in preedit.segment {
-            let attributes: [NSAttributedString.Key: Any]
-            switch segment.annotation {
-            case .highlight:
-                attributes = [
+        display = response.display
+        let preedit = display.preedit
+        let text = NSMutableAttributedString(
+            string: preedit.text, attributes: [.underlineStyle: NSUnderlineStyle.single.rawValue]
+        )
+        let offsets = utf16Offsets(in: preedit.text)
+        for span in preedit.decorations where span.start < span.end && Int(span.end) < offsets.count {
+            let start = offsets[Int(span.start)]
+            let range = NSRange(location: start, length: offsets[Int(span.end)] - start)
+            switch span.decoration {
+            case .highlight, .reverse:
+                text.addAttributes([
                     .underlineStyle: NSUnderlineStyle.thick.rawValue,
                     .backgroundColor: NSColor.selectedTextBackgroundColor,
-                ]
-            case .underline, .none:
-                attributes = [.underlineStyle: NSUnderlineStyle.single.rawValue]
+                ], range: range)
+            case .doubleUnderline:
+                text.addAttribute(.underlineStyle, value: NSUnderlineStyle.double.rawValue, range: range)
+            default:
+                break
             }
-            text.append(NSAttributedString(string: segment.value, attributes: attributes))
         }
-        return text
+        let caret = offsets[min(Int(preedit.caret), offsets.count - 1)]
+        client.setMarkedText(text, selectionRange: NSRange(location: caret, length: 0), replacementRange: replacement)
+
+        if display.candidates.items.isEmpty {
+            candidateWindow.hide()
+        } else {
+            candidateWindow.show(display.candidates, belowCaret: caretRect(client: client))
+        }
     }
 
     /// Caret geometry in screen coordinates, per

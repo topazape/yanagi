@@ -24,6 +24,8 @@ struct SettingsView: View {
     /// few seconds either (leaving it up until the next action or window
     /// close is harmless).
     @ViewState private var statusMessage: String?
+    @ViewState private var liveConversion: Bool?
+    @ViewState private var savingLiveConversion = false
 
     /// `nil` means not fetched yet (just opened, or the fetch failed).
     /// The "変換" section stays disabled until this is populated —
@@ -56,7 +58,14 @@ struct SettingsView: View {
             }
 
             Section("Conversion") {
-                Toggle("Live Conversion", isOn: $settings.liveConversion)
+                Toggle("Live Conversion", isOn: Binding(
+                    get: { liveConversion ?? false },
+                    set: { updateLiveConversion($0) }
+                ))
+                .disabled(liveConversion == nil || savingLiveConversion)
+            }
+
+            Section("Mozc Settings") {
                 if let mozcConfig {
                     // Toggle descriptions use a short noun-phrase label
                     // plus a gray caption underneath, matching how System
@@ -115,8 +124,26 @@ struct SettingsView: View {
             }
         }
         .formStyle(.grouped)
+        .task { await loadConfig() }
         .task {
-            await loadConfig()
+            do {
+                liveConversion = try await ConversionBridge.liveConversion(legacy: settings.legacyLiveConversion)
+            } catch {
+                statusMessage = "Could not load live conversion: \(error)"
+            }
+        }
+    }
+
+    private func updateLiveConversion(_ enabled: Bool) {
+        savingLiveConversion = true
+        Task {
+            defer { savingLiveConversion = false }
+            do {
+                liveConversion = try await ConversionBridge.setLiveConversion(enabled)
+                statusMessage = nil
+            } catch {
+                statusMessage = "Could not save live conversion: \(error)"
+            }
         }
     }
 
@@ -170,12 +197,7 @@ struct SettingsView: View {
         )
     }
 
-    /// CLEAR_USER_HISTORY / CLEAR_USER_PREDICTION both act on state
-    /// shared across every session on the external Mozc server, so neither needs a
-    /// session ID (see MozcClient). A SwiftUI button
-    /// action doesn't need to be synchronous, so unlike
-    /// YanagiInputController this calls straight into `Task` rather than
-    /// going through MozcBridge.runSync.
+    /// Mozc history is shared across sessions, so the reset requires no input context.
     private func resetMozcHistory() {
         Task {
             do {

@@ -4,7 +4,7 @@
 // fixed. A borderless NSPanel hosts the custom SwiftUI candidate list.
 
 import Cocoa
-import YanagiMozcProto
+import YanagiConversionProto
 import SwiftUI
 
 // Not @MainActor: IMKit calls YanagiInputController's overrides
@@ -41,29 +41,12 @@ final class CandidateWindowController {
         panel.contentView = hostingView
     }
 
-    /// Shows (or repositions/updates) the panel with `output`'s candidate
-    /// data (see `CandidateListState.update(from:)` for why this takes the
-    /// whole `Output`, not just `Output.candidateWindow`). `caretRect` is
-    /// screen coordinates, as returned by
-    /// `IMKTextInput.attributes(forCharacterIndex:lineHeightRectangle:)`.
-    func show(_ output: Mozc_Commands_Output, belowCaret caretRect: NSRect) {
-        state.update(from: output)
+    func show(_ candidates: Dojou_Ime_V1_CandidatePanel, belowCaret caretRect: NSRect) {
+        state.update(from: candidates)
         announceFocusChange(
-            hasSubmenu: output.candidateWindow.hasFocusedIndex && output.candidateWindow.hasSubCandidateWindow,
-            isSubCandidateContext: false
+            hasSubmenu: state.candidates.contains { $0.id == state.focusedID && $0.hasSubCandidates },
+            isSubCandidateContext: candidates.isSubCandidatePanel
         )
-        reposition(belowCaret: caretRect)
-    }
-
-    /// Shows a cascading sub-candidate window in place of the parent
-    /// list — see `CandidateListState.updateSubCandidates(_:focusedIndex:)`
-    /// and `YanagiInputController`'s sub-candidate handling for why this
-    /// needs its own entry point instead of going through `show(_:
-    /// belowCaret:)`: there's no real `Output` for this state, since
-    /// mozc itself isn't tracking it.
-    func showSubCandidates(_ subCandidates: [Mozc_Commands_CandidateWindow.Candidate], focusedIndex: Int, belowCaret caretRect: NSRect) {
-        state.updateSubCandidates(subCandidates, focusedIndex: focusedIndex)
-        announceFocusChange(hasSubmenu: false, isSubCandidateContext: true)
         reposition(belowCaret: caretRect)
     }
 
