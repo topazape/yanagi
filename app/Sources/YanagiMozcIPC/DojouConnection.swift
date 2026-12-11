@@ -27,29 +27,36 @@ final class DojouConnection: Sendable {
     }
 
     func call(_ data: Data, timeout: Duration) async throws -> Data {
+        var message = Google_Protobuf_BytesValue()
+        message.value = data
+        let response: Google_Protobuf_BytesValue = try await unary(message, descriptor: Self.method, timeout: timeout)
+        return response.value
+    }
+
+    func unary<Request: Message, Response: Message>(
+        _ message: Request, descriptor: MethodDescriptor, timeout: Duration
+    ) async throws -> Response {
         var options = CallOptions.defaults
         options.timeout = timeout
         options.waitForReady = false
         options.maxRequestMessageBytes = (16 << 20) + 16
         options.maxResponseMessageBytes = (16 << 20) + 16
-        var message = Google_Protobuf_BytesValue()
-        message.value = data
         return try await client.unary(
             request: ClientRequest(message: message),
-            descriptor: Self.method,
-            serializer: BytesValueCodec(),
-            deserializer: BytesValueCodec(),
+            descriptor: descriptor,
+            serializer: ProtobufCodec<Request>(),
+            deserializer: ProtobufCodec<Response>(),
             options: options
-        ) { try $0.message.value }
+        ) { try $0.message }
     }
 }
 
-private struct BytesValueCodec: MessageSerializer, MessageDeserializer {
-    func serialize<Bytes: GRPCContiguousBytes>(_ message: Google_Protobuf_BytesValue) throws -> Bytes {
+private struct ProtobufCodec<MessageType: Message>: MessageSerializer, MessageDeserializer {
+    func serialize<Bytes: GRPCContiguousBytes>(_ message: MessageType) throws -> Bytes {
         Bytes(try message.serializedBytes() as [UInt8])
     }
 
-    func deserialize<Bytes: GRPCContiguousBytes>(_ bytes: Bytes) throws -> Google_Protobuf_BytesValue {
-        try bytes.withUnsafeBytes { try Google_Protobuf_BytesValue(serializedBytes: Data($0)) }
+    func deserialize<Bytes: GRPCContiguousBytes>(_ bytes: Bytes) throws -> MessageType {
+        try bytes.withUnsafeBytes { try MessageType(serializedBytes: Data($0)) }
     }
 }

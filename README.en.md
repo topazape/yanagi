@@ -4,6 +4,8 @@
 
 Yanagi is a Japanese input method for Apple Silicon Macs running macOS 15 or later. It sends readings to Mozc Server through dojou and displays the conversion candidates it receives.
 
+Conversion uses the Common Conversion API and requires a dojou build that provides it. dojou saves the Live Conversion setting and applies it when the next composition starts. The settings window keeps the Mozc controls for conversion preferences and learning history.
+
 ## Typing and conversion
 
 - Choose candidates while keeping keyboard focus in the app you are typing in. You can adjust the candidate font size in settings.
