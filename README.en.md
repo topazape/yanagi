@@ -4,12 +4,12 @@
 
 Yanagi is a Japanese input method for Apple Silicon Macs running macOS 15 or later. It sends readings to Mozc Server through dojou and displays the conversion candidates it receives.
 
-Conversion uses the Common Conversion API and requires a dojou build that provides it. dojou saves the Live Conversion setting and applies it when the next composition starts. The settings window keeps the Mozc controls for conversion preferences and learning history.
+Conversion uses the Common Conversion API and requires a dojou build that provides it. The settings window keeps the Mozc controls for conversion preferences and learning history.
 
 ## Typing and conversion
 
 - Choose candidates while keeping keyboard focus in the app you are typing in. You can adjust the candidate font size in settings.
-- Turn on **Live Conversion** in the **Conversion** section of settings to see converted text as you type without pressing Space. This setting is off by default.
+- Set `live_conversion = true` under `[engines.mozc]` in dojou’s `config.toml` and restart dojou to see converted text as you type without pressing Space. This setting is off by default.
 - Type `:` followed by an English keyword to search for emoji. Press Tab immediately after `:` to browse the full list, with recently used emoji first.
 
 ## Install
@@ -20,6 +20,8 @@ Conversion uses the Common Conversion API and requires a dojou build that provid
 4. Log out and back in, then select “Hiragana (Yanagi)” in the input menu.
 
 Update with `brew upgrade --cask topazape/tap/yanagi`. Log out and back in if the previous version is still running.
+
+dojou writes all default settings at startup if the file is missing. It uses `$XDG_CONFIG_HOME/dojou/config.toml` from the daemon’s environment, with `~/Library/Application Support/dojou/config.toml` as the macOS default. After editing, run `brew services restart dojou`. When upgrading from Yanagi v0.4.0, update Yanagi first, then dojou.
 
 ## User dictionary
 
@@ -49,7 +51,7 @@ brew install protobuf swift-protobuf
 ```
 
 Log out and back in, select “Hiragana (Yanagi)” in TextEdit, type a reading, and press Space to check conversion.
-To check live conversion, turn on **Live Conversion** in settings and type `watashihatoukeigaku` without pressing Space. The converted text should appear as you type.
+With live conversion enabled in dojou, type `watashihatoukeigaku` without pressing Space. The converted text should appear as you type.
 
 ## License
 

@@ -38,26 +38,8 @@ public actor ConversionClient {
         return response
     }
 
-    public func liveConversion() async throws -> Bool? {
-        let setting: Dojou_Ime_V1_LiveConversionSetting = try await call(
-            Google_Protobuf_Empty(), service: "ConversionSettings", method: "Get"
-        )
-        return setting.hasEnabled ? setting.enabled : nil
-    }
-
-    public func setLiveConversion(_ enabled: Bool, initializeOnly: Bool = false) async throws -> Bool {
-        let request = Dojou_Ime_V1_LiveConversionSetting.with {
-            $0.enabled = enabled
-            $0.initializeOnly = initializeOnly
-        }
-        let setting: Dojou_Ime_V1_LiveConversionSetting = try await call(
-            request, service: "ConversionSettings", method: "Set"
-        )
-        return setting.enabled
-    }
-
     private func call<Request: Message, Response: Message>(
-        _ request: Request, service: String = "InputMethod", method: String, deadline: DispatchTime? = nil
+        _ request: Request, method: String, deadline: DispatchTime? = nil
     ) async throws -> Response {
         try Task.checkCancellation()
         let active = try connection ?? DojouConnection(socketPath: socketPath)
@@ -68,10 +50,10 @@ public actor ConversionClient {
         do {
             return try await active.unary(
                 request,
-                descriptor: MethodDescriptor(fullyQualifiedService: "dojou.ime.v1." + service, method: method, type: .unary),
+                descriptor: MethodDescriptor(fullyQualifiedService: "dojou.ime.v1.InputMethod", method: method, type: .unary),
                 timeout: .nanoseconds(deadline.uptimeNanoseconds - now.uptimeNanoseconds)
             )
-        } catch let error as RPCError where service == "InputMethod" && error.code == .failedPrecondition {
+        } catch let error as RPCError where error.code == .failedPrecondition {
             throw Failure.invalidContext
         }
     }

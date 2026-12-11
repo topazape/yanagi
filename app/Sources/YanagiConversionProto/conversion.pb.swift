@@ -226,30 +226,6 @@ public nonisolated enum Dojou_Ime_V1_Decoration: SwiftProtobuf.Enum, Swift.CaseI
 
 }
 
-public nonisolated struct Dojou_Ime_V1_LiveConversionSetting: Sendable {
-  // SwiftProtobuf.Message conformance is added in an extension below. See the
-  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
-  // methods supported on all messages.
-
-  public var enabled: Bool {
-    get {_enabled ?? false}
-    set {_enabled = newValue}
-  }
-  /// Returns true if `enabled` has been explicitly set.
-  public var hasEnabled: Bool {self._enabled != nil}
-  /// Clears the value of `enabled`. Subsequent reads from it will return its default value.
-  public mutating func clearEnabled() {self._enabled = nil}
-
-  /// Initialize only when dojou has no saved preference.
-  public var initializeOnly: Bool = false
-
-  public var unknownFields = SwiftProtobuf.UnknownStorage()
-
-  public init() {}
-
-  fileprivate var _enabled: Bool? = nil
-}
-
 public nonisolated struct Dojou_Ime_V1_InputContext: Sendable {
   // SwiftProtobuf.Message conformance is added in an extension below. See the
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
@@ -631,45 +607,6 @@ nonisolated extension Dojou_Ime_V1_Modifier: SwiftProtobuf._ProtoNameProviding {
 
 nonisolated extension Dojou_Ime_V1_Decoration: SwiftProtobuf._ProtoNameProviding {
   public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0DECORATION_UNSPECIFIED\0\u{1}DECORATION_UNDERLINE\0\u{1}DECORATION_DOUBLE_UNDERLINE\0\u{1}DECORATION_HIGHLIGHT\0\u{1}DECORATION_REVERSE\0")
-}
-
-nonisolated extension Dojou_Ime_V1_LiveConversionSetting: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
-  public static let protoMessageName: String = _protobuf_package + ".LiveConversionSetting"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}enabled\0\u{3}initialize_only\0")
-
-  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
-    while let fieldNumber = try decoder.nextFieldNumber() {
-      // The use of inline closures is to circumvent an issue where the compiler
-      // allocates stack space for every case branch when no optimizations are
-      // enabled. https://github.com/apple/swift-protobuf/issues/1034
-      switch fieldNumber {
-      case 1: try { try decoder.decodeSingularBoolField(value: &self._enabled) }()
-      case 2: try { try decoder.decodeSingularBoolField(value: &self.initializeOnly) }()
-      default: break
-      }
-    }
-  }
-
-  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
-    // The use of inline closures is to circumvent an issue where the compiler
-    // allocates stack space for every if/case branch local when no optimizations
-    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
-    // https://github.com/apple/swift-protobuf/issues/1182
-    try { if let v = self._enabled {
-      try visitor.visitSingularBoolField(value: v, fieldNumber: 1)
-    } }()
-    if self.initializeOnly != false {
-      try visitor.visitSingularBoolField(value: self.initializeOnly, fieldNumber: 2)
-    }
-    try unknownFields.traverse(visitor: &visitor)
-  }
-
-  public static func ==(lhs: Dojou_Ime_V1_LiveConversionSetting, rhs: Dojou_Ime_V1_LiveConversionSetting) -> Bool {
-    if lhs._enabled != rhs._enabled {return false}
-    if lhs.initializeOnly != rhs.initializeOnly {return false}
-    if lhs.unknownFields != rhs.unknownFields {return false}
-    return true
-  }
 }
 
 nonisolated extension Dojou_Ime_V1_InputContext: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {

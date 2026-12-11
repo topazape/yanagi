@@ -7,11 +7,8 @@ import YanagiMozcIPC
 enum ConversionBridge {
     private static let client = ConversionClient()
 
-    static func open(legacyLiveConversion: Bool?) async throws -> UInt64 {
-        if let legacyLiveConversion {
-            _ = try await client.setLiveConversion(legacyLiveConversion, initializeOnly: true)
-        }
-        return try await client.open()
+    static func open() async throws -> UInt64 {
+        try await client.open()
     }
 
     static func close(_ id: UInt64) {
@@ -22,17 +19,6 @@ enum ConversionBridge {
     static func apply(_ request: Dojou_Ime_V1_ApplyRequest) throws -> Dojou_Ime_V1_ApplyResponse {
         let deadline = DispatchTime.now() + .milliseconds(200)
         return try runSync(until: deadline) { try await client.apply(request, deadline: deadline) }
-    }
-
-    static func liveConversion(legacy: Bool?) async throws -> Bool {
-        if let legacy {
-            return try await client.setLiveConversion(legacy, initializeOnly: true)
-        }
-        return try await client.liveConversion() ?? false
-    }
-
-    static func setLiveConversion(_ enabled: Bool) async throws -> Bool {
-        try await client.setLiveConversion(enabled)
     }
 
     private static func runSync<T: Sendable>(until deadline: DispatchTime, _ operation: @escaping @Sendable () async throws -> T) throws -> T {
