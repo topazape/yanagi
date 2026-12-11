@@ -48,7 +48,7 @@ final class YanagiInputController: IMKInputController {
                 if !Task.isCancelled { self?.connectionTask = nil }
             }
             do {
-                let id = try await ConversionBridge.open(legacyLiveConversion: YanagiSettings.shared.legacyLiveConversion)
+                let id = try await ConversionBridge.open()
                 guard !Task.isCancelled, let self else {
                     // The focus may have changed while dojou was opening the session.
                     ConversionBridge.close(id)

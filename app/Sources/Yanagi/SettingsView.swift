@@ -24,8 +24,6 @@ struct SettingsView: View {
     /// few seconds either (leaving it up until the next action or window
     /// close is harmless).
     @ViewState private var statusMessage: String?
-    @ViewState private var liveConversion: Bool?
-    @ViewState private var savingLiveConversion = false
 
     /// `nil` means not fetched yet (just opened, or the fetch failed).
     /// The "変換" section stays disabled until this is populated —
@@ -55,14 +53,6 @@ struct SettingsView: View {
                 }
                 Text("\(Int(settings.candidateFontSize)) pt")
                     .foregroundStyle(.secondary)
-            }
-
-            Section("Conversion") {
-                Toggle("Live Conversion", isOn: Binding(
-                    get: { liveConversion ?? false },
-                    set: { updateLiveConversion($0) }
-                ))
-                .disabled(liveConversion == nil || savingLiveConversion)
             }
 
             Section("Mozc Settings") {
@@ -125,26 +115,6 @@ struct SettingsView: View {
         }
         .formStyle(.grouped)
         .task { await loadConfig() }
-        .task {
-            do {
-                liveConversion = try await ConversionBridge.liveConversion(legacy: settings.legacyLiveConversion)
-            } catch {
-                statusMessage = "Could not load live conversion: \(error)"
-            }
-        }
-    }
-
-    private func updateLiveConversion(_ enabled: Bool) {
-        savingLiveConversion = true
-        Task {
-            defer { savingLiveConversion = false }
-            do {
-                liveConversion = try await ConversionBridge.setLiveConversion(enabled)
-                statusMessage = nil
-            } catch {
-                statusMessage = "Could not save live conversion: \(error)"
-            }
-        }
     }
 
     private func loadConfig() async {
