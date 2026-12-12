@@ -30,18 +30,35 @@ jobs:
           ditto -x -k .build-release/Yanagi.zip "$check_dir"
           app="$check_dir/Yanagi.app"
           test "$(lipo -archs "$app/Contents/MacOS/Yanagi")" = arm64
-          test "$(plutil -extract CFBundleIdentifier raw "$app/Contents/Info.plist")" = com.topazape.inputmethod.yanagi
+          test "$(plutil -extract CFBundleIdentifier raw "$app/Contents/Info.plist")" = com.dojou-dev.inputmethod.yanagi
           test "$(plutil -extract CFBundleVersion raw "$app/Contents/Info.plist")" = "$YANAGI_BUILD_NUMBER"
           if [[ "$GITHUB_REF_TYPE" == tag ]]; then
             version="$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")"
             test "$GITHUB_REF_NAME" = "v$version"
           fi
           uninstaller="$app/Contents/Resources/Uninstall Yanagi.app"
+          test "$(plutil -extract CFBundleIdentifier raw "$uninstaller/Contents/Info.plist")" = com.dojou-dev.inputmethod.yanagi.uninstaller
           lipo "$uninstaller/Contents/MacOS/applet" -verify_arch arm64
           test "$(lipo -archs "$uninstaller/Contents/Resources/yanagi-tis-disable")" = arm64
           test ! -d "$app/Contents/Library/LaunchAgents"
           test -z "$(find "$app" -iname '*Converter.app' -print)"
           codesign --verify --deep --strict "$app"
+      - name: Verify first-launch preferences on a clean runner
+        run: |
+          app=".build-app/Yanagi.app"
+          domain="$(plutil -extract CFBundleIdentifier raw "$app/Contents/Info.plist")"
+          "$app/Contents/MacOS/Yanagi" &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          for attempt in {1..30}; do
+            if [[ "$(defaults read "$domain" FirstRunLogoutPromptShown 2>/dev/null)" == 1 ]]; then
+              test ! -e "$HOME/Library/Preferences/com.topazape.inputmethod.yanagi.plist"
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "Yanagi did not write its first-launch preference to $domain" >&2
+          exit 1
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: Yanagi-macos-arm64

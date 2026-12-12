@@ -15,7 +15,7 @@ rm -rf "$OUT_APP"
 
 osacompile -o "$OUT_APP" "$SCRIPT_DIR/uninstaller/Uninstall Yanagi.applescript"
 INFO_PLIST="$OUT_APP/Contents/Info.plist"
-UNINSTALLER_ID="com.topazape.inputmethod.yanagi.uninstaller"
+UNINSTALLER_ID="com.dojou-dev.inputmethod.yanagi.uninstaller"
 if /usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$INFO_PLIST" >/dev/null 2>&1; then
   /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier $UNINSTALLER_ID" "$INFO_PLIST"
 else

@@ -26,7 +26,7 @@
 import Carbon
 import Foundation
 
-let bundleID = "com.topazape.inputmethod.yanagi"
+let bundleID = "com.dojou-dev.inputmethod.yanagi"
 let hiToolboxDomain = "com.apple.HIToolbox" as CFString
 let enabledSourcesKey = "AppleEnabledInputSources" as CFString
 let entryBundleID = "Bundle ID"

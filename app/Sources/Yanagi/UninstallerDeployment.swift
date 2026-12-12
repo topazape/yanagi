@@ -24,7 +24,7 @@ import os
 
 enum UninstallerDeployment {
     private static let logger = Logger(
-        subsystem: "com.topazape.inputmethod.yanagi", category: "UninstallerDeployment")
+        subsystem: "com.dojou-dev.inputmethod.yanagi", category: "UninstallerDeployment")
 
     private static let destinationURL = URL(fileURLWithPath: "/Applications/Uninstall Yanagi.app")
 
