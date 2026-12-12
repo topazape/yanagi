@@ -1,15 +1,8 @@
 // EmojiShortcodeDictionary — M4 (#19): ":"-triggered emoji shortcode
 // search, Slack/GitHub-style.
 //
-// Entirely client-side, independent of mozc — mozc's OSS build has no
-// shortcode search of its own (confirmed while scoping #19: sending ":"
-// to it just returns the fullwidth colon "：" as an ordinary conversion
-// candidate). The keyword data comes from Unicode CLDR annotations
-// (English + Japanese), built at fetch/build time by
-// scripts/fetch-emoji-annotations.sh into app/Resources/emoji-
-// shortcodes.json — see that script and generate-emoji-shortcode-
-// dictionary.py for how the JSON itself is produced. Not vendored into
-// git, same policy as YanagiMozcProto's generated Swift.
+// Yanagi searches Unicode CLDR annotations locally. scripts/fetch-emoji-annotations.sh
+// prepares app/Resources/emoji-shortcodes.json for the app bundle.
 
 import Foundation
 
@@ -45,7 +38,7 @@ final class EmojiShortcodeDictionary {
     }
 
     /// Emoji whose keywords include a prefix match for `query` (case-
-    /// insensitive ASCII — see MozcKeyEventMapping, which is all
+    /// insensitive ASCII, which is all
     /// shortcode-mode key input can be, per YanagiInputController), in the
     /// dictionary's own order (Unicode's CLDR grouping — smileys,
     /// people, animals, ... — see generate-emoji-shortcode-

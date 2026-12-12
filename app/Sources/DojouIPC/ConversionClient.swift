@@ -11,7 +11,7 @@ public actor ConversionClient {
         case invalidContext
     }
 
-    public static let defaultSocketPath = "/tmp/dojou-\(geteuid())/mozc.sock"
+    public static let defaultSocketPath = "/tmp/dojou-\(geteuid())/dojou.sock"
     private let socketPath: String
     private var connection: DojouConnection?
 

@@ -10,11 +10,10 @@ let package = Package(
         .package(url: "https://github.com/grpc/grpc-swift-nio-transport.git", from: "2.13.3")
     ],
     targets: [
-        .executableTarget(name: "Yanagi", dependencies: ["YanagiMozcIPC", "YanagiMozcProto", "YanagiConversionProto"]),
+        .executableTarget(name: "Yanagi", dependencies: ["DojouIPC", "YanagiConversionProto"]),
         .target(
-            name: "YanagiMozcIPC",
+            name: "DojouIPC",
             dependencies: [
-                "YanagiMozcProto",
                 "YanagiConversionProto",
                 .product(name: "SwiftProtobuf", package: "swift-protobuf"),
                 .product(name: "GRPCCore", package: "grpc-swift-2"),
@@ -22,14 +21,10 @@ let package = Package(
             ]
         ),
         .target(
-            name: "YanagiMozcProto",
-            dependencies: [.product(name: "SwiftProtobuf", package: "swift-protobuf")]
-        ),
-        .target(
             name: "YanagiConversionProto",
             dependencies: [.product(name: "SwiftProtobuf", package: "swift-protobuf")]
         ),
-        .testTarget(name: "YanagiMozcIPCTests", dependencies: ["YanagiMozcIPC", "YanagiMozcProto", "YanagiConversionProto"])
+        .testTarget(name: "DojouIPCTests", dependencies: ["DojouIPC", "YanagiConversionProto"])
     ],
     swiftLanguageModes: [.v5]
 )

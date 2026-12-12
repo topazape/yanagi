@@ -40,16 +40,6 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 APP_DIR="$REPO_ROOT/app"
 
-# Generate the Mozc protocol sources before building.
-if [ ! -d "$REPO_ROOT/app/Sources/YanagiMozcProto/Generated" ]; then
-  echo "error: app/Sources/YanagiMozcProto/Generated is missing." >&2
-  echo "  Run ./scripts/fetch-mozc-proto.sh first." >&2
-  exit 1
-fi
-
-# M4: ":"-triggered emoji shortcode search (#19) reads its keyword data
-# from a JSON file built from CLDR — not vendored into git, same as
-# YanagiMozcProto's generated Swift above.
 EMOJI_SHORTCODES="$APP_DIR/Resources/emoji-shortcodes.json"
 if [ ! -f "$EMOJI_SHORTCODES" ]; then
   echo "error: $EMOJI_SHORTCODES is missing." >&2

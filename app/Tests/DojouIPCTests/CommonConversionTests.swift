@@ -1,7 +1,7 @@
 import Foundation
 import Testing
 import YanagiConversionProto
-import YanagiMozcIPC
+import DojouIPC
 
 struct CommonConversionTests {
     @Test
@@ -18,8 +18,19 @@ struct CommonConversionTests {
         #expect(!decoded.display.hasCandidates)
     }
 
+    @Test
+    func settingsPatchPreservesExplicitFalse() throws {
+        let patch = Dojou_Settings_V1_Preferences.with { $0.disableLearning = false }
+        let decoded = try Dojou_Settings_V1_Preferences(serializedBytes: patch.serializedData())
+        #expect(decoded.hasDisableLearning)
+        #expect(!decoded.disableLearning)
+        #expect(!decoded.hasHistoryMode)
+        #expect(!decoded.hasMaximumCandidates)
+        #expect(!decoded.hasTypingCorrection)
+    }
+
     @Test(.enabled(if: ProcessInfo.processInfo.environment["YANAGI_TEST_COMMON_DOJOU"] == "1"))
-    func inputsReachMozcThroughCommonConversion() async throws {
+    func convertAndAcceptCandidate() async throws {
         let client = ConversionClient()
         let id = try await client.open()
         do {
@@ -42,7 +53,15 @@ struct CommonConversionTests {
 
             let second = try await apply(space)
             #expect(second.consumed)
-            #expect(!second.display.candidates.items.isEmpty)
+            let candidate = try #require(second.display.candidates.items.first { !$0.hasSubCandidates_p })
+            let request = Dojou_Ime_V1_ApplyRequest.with {
+                $0.contextID = id
+                $0.acceptCandidate.revision = second.display.revision
+                $0.acceptCandidate.id = candidate.id
+            }
+            let accepted = try await client.apply(request, deadline: .now() + .seconds(3))
+            #expect(accepted.consumed)
+            #expect(!accepted.committedText.joined().isEmpty)
         } catch {
             try? await client.close(id)
             throw error

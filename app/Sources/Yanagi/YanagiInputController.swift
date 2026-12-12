@@ -1,7 +1,7 @@
 import Cocoa
 import InputMethodKit
 import YanagiConversionProto
-import YanagiMozcIPC
+import DojouIPC
 
 @objc(YanagiInputController)
 final class YanagiInputController: IMKInputController {
@@ -183,15 +183,15 @@ final class YanagiInputController: IMKInputController {
         )
         if sessionID == nil, connectionFailed {
             menu.addItem(
-                withTitle: "Cannot connect to dojou or Mozc. Check setup…",
-                action: #selector(showMozcSetup),
+                withTitle: "Cannot connect to the conversion service. Check setup…",
+                action: #selector(showConversionSetup),
                 keyEquivalent: ""
             )
         }
         return menu
     }
 
-    @objc private func showMozcSetup() {
+    @objc private func showConversionSetup() {
         guard let url = URL(string: "https://github.com/topazape/yanagi#readme") else { return }
         NSWorkspace.shared.open(url)
     }

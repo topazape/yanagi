@@ -4,7 +4,6 @@ import GRPCNIOTransportHTTP2Posix
 import SwiftProtobuf
 
 final class DojouConnection: Sendable {
-    private static let method = MethodDescriptor(fullyQualifiedService: "dojou.mozc.v1.Mozc", method: "Call", type: .unary)
     private let client: GRPCClient<HTTP2ClientTransport.Posix>
     private let connections: Task<Void, Error>
 
@@ -24,13 +23,6 @@ final class DojouConnection: Sendable {
 
     deinit {
         connections.cancel()
-    }
-
-    func call(_ data: Data, timeout: Duration) async throws -> Data {
-        var message = Google_Protobuf_BytesValue()
-        message.value = data
-        let response: Google_Protobuf_BytesValue = try await unary(message, descriptor: Self.method, timeout: timeout)
-        return response.value
     }
 
     func unary<Request: Message, Response: Message>(

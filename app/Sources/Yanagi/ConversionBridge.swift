@@ -1,7 +1,7 @@
 import Foundation
 import SwiftProtobuf
 import YanagiConversionProto
-import YanagiMozcIPC
+import DojouIPC
 
 // IMKit callbacks are synchronous. The transport runs on its own event loop.
 enum ConversionBridge {

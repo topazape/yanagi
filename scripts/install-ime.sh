@@ -89,7 +89,7 @@ done_step "Built and code-signed"
 done_step "Copied into place"
 
 open "$DEST"
-echo "Set up Mozc Server separately: https://github.com/topazape/mozc-server-macos#readme"
+echo "Set up dojou and its conversion engine: https://github.com/topazape/dojou#readme"
 echo "Log out and back in, then select Yanagi under Japanese in Input Sources."
 if [ "$SYSTEM_WIDE" != true ]; then
   echo

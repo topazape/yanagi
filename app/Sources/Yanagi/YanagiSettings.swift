@@ -1,11 +1,10 @@
-// YanagiSettings — yanagi's own (non-mozc) settings.
+// YanagiSettings — Yanagi’s local display settings.
 //
 // #39: a process-wide singleton reading/writing UserDefaults directly,
 // same pattern (.shared) as RecentEmojiStore/EmojiShortcodeDictionary.
 // The settings window and the candidate window run in the same process,
 // so @Published changes reach both immediately — no cross-process sync
-// needed. This is a separate store from mozc-originated settings
-// (outside YanagiSettings' scope, kept in config1.db via MozcClient).
+// needed. Engine preferences come from dojou.
 
 import Combine
 import Foundation

@@ -19,13 +19,12 @@ Package.resolved
 # Release ZIP output
 .build-release/
 
-# Vendored Mozc protobufs (regenerated locally)
+# Local artifacts from older source builds
 app/Sources/YanagiMozcProto/Generated/
 app/.mozc-proto/
 
 # M4: emoji shortcode dictionary (#19), built from CLDR by
-# scripts/fetch-emoji-annotations.sh — not vendored, same policy as the
-# Mozc protobufs above.
+# scripts/fetch-emoji-annotations.sh.
 .emoji-fetch/
 app/Resources/emoji-shortcodes.json
 

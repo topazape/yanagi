@@ -99,4 +99,4 @@ else
 fi
 
 echo
-echo "Done. Mozc Server and its profile remain installed."
+echo "Done. The conversion service and its data remain installed."
