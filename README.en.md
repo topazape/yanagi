@@ -53,4 +53,4 @@ With live conversion enabled in dojou, type `watashihatoukeigaku` without pressi
 
 ## License
 
-Apache License 2.0. Yanagi retains nagi's copyright notices and credits. Mozc-derived code is licensed under the BSD 3-Clause license. [LICENSE](LICENSE) · [LICENSE-Mozc](LICENSE-Mozc) · [nagi](https://github.com/nv-leo/nagi)
+Apache License 2.0. Yanagi retains nagi's copyright notices and credits. [LICENSE](LICENSE) · [nagi](https://github.com/nv-leo/nagi)

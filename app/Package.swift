@@ -24,6 +24,7 @@ let package = Package(
             name: "YanagiConversionProto",
             dependencies: [.product(name: "SwiftProtobuf", package: "swift-protobuf")]
         ),
+        .testTarget(name: "YanagiTests", dependencies: ["Yanagi"]),
         .testTarget(name: "DojouIPCTests", dependencies: ["DojouIPC", "YanagiConversionProto"])
     ],
     swiftLanguageModes: [.v5]

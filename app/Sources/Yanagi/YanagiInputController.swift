@@ -17,15 +17,6 @@ final class YanagiInputController: IMKInputController {
 
     private let candidateWindow = CandidateWindowController()
 
-    // Official Mozc avoids these hosts because document access can crash
-    // or block while retrieving the selection or its surrounding text.
-    private static let unsupportedContextClients: Set<String> = [
-        "com.microsoft.Excel",
-        "com.microsoft.Powerpoint",
-        "com.microsoft.Word",
-        "com.evernote.Evernote",
-    ]
-
     private var display = Dojou_Ime_V1_DisplayState()
     private var shortcodeQuery: String?
     private var shortcodeMatches: [String] = []
@@ -110,7 +101,10 @@ final class YanagiInputController: IMKInputController {
         request.contextID = sessionID
         request.key = key
         if !key.character.isEmpty, !key.modifiers.contains(.control), !display.hasPreedit,
-            let surrounding = readSurroundingText(from: client) {
+            let surrounding = ClientDocumentContext.read(
+                bundleID: client.bundleIdentifier(), length: client.length, selection: client.selectedRange,
+                substring: { client.string(from: $0, actualRange: $1) }
+            ) {
             request.surrounding = surrounding
         }
         do {
@@ -122,44 +116,6 @@ final class YanagiInputController: IMKInputController {
             discardSession(after: error, client: client)
             return hadComposition
         }
-    }
-
-    private func readSurroundingText(from client: IMKTextInput) -> Dojou_Ime_V1_SurroundingText? {
-        if let bundleID = client.bundleIdentifier(), Self.unsupportedContextClients.contains(bundleID) {
-            return nil
-        }
-        let documentLength = client.length()
-        guard (0...1_000).contains(documentLength) else { return nil }
-        let selection = client.selectedRange()
-        guard (0...documentLength).contains(selection.location),
-            (0...(documentLength - selection.location)).contains(selection.length)
-        else { return nil }
-
-        func text(at range: NSRange, endingAt offset: Int? = nil) -> String? {
-            guard range.length > 0 else { return "" }
-            var actual = range
-            guard let text = client.string(from: range, actualRange: &actual),
-                (1...range.length).contains(actual.length), text.utf16.count == actual.length
-            else { return nil }
-            if let offset {
-                guard actual.location == offset - actual.length else { return nil }
-            } else {
-                guard actual.location == range.location else { return nil }
-            }
-            return text
-        }
-
-        let start = selection.location
-        let end = start + selection.length
-        let beforeLength = min(start, 20)
-        var surrounding = Dojou_Ime_V1_SurroundingText()
-        if let before = text(at: NSRange(location: start - beforeLength, length: beforeLength), endingAt: start) {
-            surrounding.before = before
-        }
-        if let after = text(at: NSRange(location: end, length: min(documentLength - end, 20))) {
-            surrounding.after = after
-        }
-        return surrounding.hasBefore || surrounding.hasAfter ? surrounding : nil
     }
 
     override func commitComposition(_ sender: Any!) {

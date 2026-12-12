@@ -53,4 +53,4 @@ Swift 6.2 以降と Homebrew を用意し、リポジトリのルートで実行
 
 ## ライセンス
 
-Apache License 2.0。nagi の著作権表示とクレジットを継承します。Mozc 由来のコードは BSD 3-Clause ライセンスに従います。 [LICENSE](LICENSE) · [LICENSE-Mozc](LICENSE-Mozc) · [nagi](https://github.com/nv-leo/nagi)
+Apache License 2.0。nagi の著作権表示とクレジットを継承します。 [LICENSE](LICENSE) · [nagi](https://github.com/nv-leo/nagi)

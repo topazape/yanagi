@@ -85,7 +85,7 @@ fi
 
 printf 'APPL????' > "$BUNDLE/Contents/PkgInfo"
 mkdir -p "$BUNDLE/Contents/Resources"
-cp "$REPO_ROOT/LICENSE" "$REPO_ROOT/LICENSE-Mozc" "$BUNDLE/Contents/Resources/"
+cp "$REPO_ROOT/LICENSE" "$BUNDLE/Contents/Resources/"
 if [ -d "$APP_DIR/Resources/icons" ]; then
   cp "$APP_DIR/Resources/icons/"* "$BUNDLE/Contents/Resources/"
 fi
