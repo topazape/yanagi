@@ -148,7 +148,7 @@ final class YanagiInputController: IMKInputController {
     }
 
     @objc private func showConversionSetup() {
-        guard let url = URL(string: "https://github.com/topazape/yanagi#readme") else { return }
+        guard let url = URL(string: "https://github.com/dojou-dev/yanagi#readme") else { return }
         NSWorkspace.shared.open(url)
     }
 
