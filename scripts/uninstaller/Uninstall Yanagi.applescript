@@ -38,7 +38,7 @@ if userChoice is "Uninstall" then
 	-- staying permanently silent — its UserDefaults flag lives in
 	-- ~/Library/Preferences/, which removing the app bundle above doesn't
 	-- touch (#32 follow-up).
-	do shell script "defaults delete com.topazape.inputmethod.yanagi FirstRunLogoutPromptShown >/dev/null 2>&1; exit 0"
+	do shell script "defaults delete com.dojou-dev.inputmethod.yanagi FirstRunLogoutPromptShown >/dev/null 2>&1; exit 0"
 
 	set restartChoice to button returned of (display dialog "Yanagi has been uninstalled." & return & return & "A blank entry may remain in the Japanese input source list until the next restart. You can restart later." buttons {"Later", "Restart Now"} default button "Later" with icon note)
 

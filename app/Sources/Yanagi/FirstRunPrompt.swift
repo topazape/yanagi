@@ -6,7 +6,7 @@ import os
 
 enum FirstRunPrompt {
     private static let logger = Logger(
-        subsystem: "com.topazape.inputmethod.yanagi", category: "FirstRunPrompt")
+        subsystem: "com.dojou-dev.inputmethod.yanagi", category: "FirstRunPrompt")
 
     private static let shownKey = "FirstRunLogoutPromptShown"
 

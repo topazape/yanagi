@@ -15,7 +15,7 @@
 # app/Sources/Yanagi/InputSourceRegistration.swift for the full story),
 # via the same scripts/uninstaller/yanagi-tis-disable.swift helper the GUI
 # "Uninstall Yanagi.app" uses. Only ever touches entries whose "Bundle ID"
-# matches com.topazape.inputmethod.yanagi exactly — never rewrites the array
+# matches com.dojou-dev.inputmethod.yanagi exactly — never rewrites the array
 # wholesale, so other IMEs' entries are untouched.
 #
 set -euo pipefail
@@ -79,7 +79,7 @@ esac
 # touched by removing the app bundle above (#32 follow-up, found the
 # same way #32 itself was — a stale flag surviving an uninstall).
 echo "Resetting the first-run \"log out\" prompt ..."
-defaults delete com.topazape.inputmethod.yanagi FirstRunLogoutPromptShown >/dev/null 2>&1 || true
+defaults delete com.dojou-dev.inputmethod.yanagi FirstRunLogoutPromptShown >/dev/null 2>&1 || true
 
 # Best-effort: clear the Input Sources entry too, same as the GUI
 # uninstaller. Compiled on the fly rather than checked in as a binary —
@@ -90,7 +90,7 @@ echo "Clearing Yanagi's Input Sources entry (if any) ..."
 HELPER_DIR="$(mktemp -d "${TMPDIR:-/tmp}/yanagi-tis-disable.XXXXXXXX")"
 trap 'rm -rf "$HELPER_DIR"' EXIT
 DISABLE_HELPER="$HELPER_DIR/yanagi-tis-disable"
-if swiftc -O -o "$DISABLE_HELPER" "$SCRIPT_DIR/dmg/yanagi-tis-disable.swift" 2>/dev/null; then
+if swiftc -O -o "$DISABLE_HELPER" "$SCRIPT_DIR/uninstaller/yanagi-tis-disable.swift" 2>/dev/null; then
   "$DISABLE_HELPER" || true
 else
   echo "  (skipped — swiftc unavailable; 'Hiragana (Yanagi)' may linger in" >&2

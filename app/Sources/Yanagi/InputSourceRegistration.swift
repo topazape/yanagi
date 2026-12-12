@@ -1,5 +1,5 @@
 // InputSourceRegistration.swift — makes Yanagi's Text Input Source
-// (bundle `com.topazape.inputmethod.yanagi` and its `Hiragana` mode) show up
+// (bundle `com.dojou-dev.inputmethod.yanagi` and its `Hiragana` mode) show up
 // in System Settings > キーボード > 入力ソース after the next login,
 // without the user having to Edit... > "+" > find Yanagi > Add it by
 // hand. See the "Net effect" paragraph below for what this does and
@@ -59,7 +59,7 @@ import os
 
 enum InputSourceRegistration {
     private static let logger = Logger(
-        subsystem: "com.topazape.inputmethod.yanagi", category: "InputSourceRegistration")
+        subsystem: "com.dojou-dev.inputmethod.yanagi", category: "InputSourceRegistration")
 
     // Must match Info.plist's CFBundleIdentifier exactly. The Hiragana
     // mode deliberately isn't named here — HIToolbox expands the parent
@@ -68,7 +68,7 @@ enum InputSourceRegistration {
     // Kotoeri stores) is actively wrong: HIToolbox then registers the
     // mode a second time instead of matching it to the one it already
     // has, and Yanagi shows up twice in the input source list.
-    private static let bundleID = "com.topazape.inputmethod.yanagi"
+    private static let bundleID = "com.dojou-dev.inputmethod.yanagi"
 
     // The `com.apple.HIToolbox` preference that System Settings, the
     // menu bar Input menu and TextInputMenuAgent all render from.
