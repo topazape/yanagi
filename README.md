@@ -2,9 +2,9 @@
 
 [English](README.en.md)
 
-Yanagi は Apple Silicon Mac（macOS 15 以降）向けの日本語入力アプリです。入力した読みを dojou 経由で Mozc Server に送り、返ってきた変換候補を表示します。
+Yanagi は Apple Silicon Mac（macOS 15 以降）向けの日本語入力アプリです。入力した読みを dojou に送り、返ってきた変換候補を表示します。
 
-通常の変換には dojou の Common Conversion API を使います。対応する dojou を起動してください。Mozc の変換設定・学習履歴管理は設定画面の Mozc 用の項目から操作できます。
+変換には dojou の Common Conversion API を使います。設定画面では、dojou で選択したエンジンが対応する変換設定と学習履歴を管理できます。
 
 ## 入力と変換
 
@@ -14,18 +14,18 @@ Yanagi は Apple Silicon Mac（macOS 15 以降）向けの日本語入力アプ�
 
 ## インストール
 
-1. [mozc-server-macos の手順](https://github.com/topazape/mozc-server-macos#readme) に従って Mozc Server をインストールし、サービスを起動します。続けて `brew install --HEAD topazape/tap/dojou` と `brew services start dojou` をログインユーザーで実行します。
-2. Cask 公開後は `brew install --cask topazape/tap/yanagi` でインストールします。手動の場合は [Releases](https://github.com/topazape/yanagi/releases) の Yanagi.zip を展開し、Yanagi.app を `~/Library/Input Methods/` に配置します。
+1. `brew install --HEAD topazape/tap/dojou` で dojou をインストールします。既定の Mozc で変換する場合は、[Mozc Server の手順](https://github.com/topazape/mozc-server-macos#readme) に従って別途起動します。ログインユーザーで `brew services start dojou` を実行します。
+2. `dojou.sock` 対応版の Yanagi を使います。対応版が未配布の場合は下記の手順でソースからビルドしてください。対応版の配布後は `brew install --cask topazape/tap/yanagi` を使うか、[Releases](https://github.com/topazape/yanagi/releases) の Yanagi.zip を展開して Yanagi.app を `~/Library/Input Methods/` に配置します。
 3. ログイン中のユーザーで `open "$HOME/Library/Input Methods/Yanagi.app"` を実行して入力ソースを登録します。アドホック署名のため隔離属性で起動できない場合は、配布元と SHA256SUMS を確認し、`xattr -dr com.apple.quarantine "$HOME/Library/Input Methods/Yanagi.app"` を実行してから再度開きます。配置先を変更した場合はそのパスを指定してください。
 4. ログアウトして再ログインし、入力メニューで「Hiragana (Yanagi)」を選びます。
 
 Cask の更新には `brew upgrade --cask topazape/tap/yanagi` を使います。更新前のプロセスが残る場合は再ログインしてください。
 
-dojou は起動時に設定ファイルがなければ全項目の既定値を書き出します。保存先は dojou の起動環境の `$XDG_CONFIG_HOME/dojou/config.toml`、macOS の既定は `~/Library/Application Support/dojou/config.toml` です。編集後は `brew services restart dojou` で反映します。v0.4.0 から更新する場合は、先に Yanagi、次に dojou を更新してください。
+dojou は起動時に設定ファイルがなければ全項目の既定値を書き出します。保存先は dojou の起動環境の `$XDG_CONFIG_HOME/dojou/config.toml`、macOS の既定は `~/Library/Application Support/dojou/config.toml` です。編集後は `brew services restart dojou` で反映します。v0.4.1 以前からの更新では、Yanagi と dojou を一緒に更新し、両方を再起動してください。
 
 ## ユーザー辞書
 
-Mozc の既存ユーザー辞書は変換に使われます。現行のサーバーで従来の辞書登録用 IPC が廃止されたため、Yanagi の辞書タブでは編集を一時休止しています。
+追加辞書は `dojou dict` で管理します。Mozc 利用時は既存のユーザー辞書も変換に使われます。
 
 ## アンインストール
 
@@ -44,8 +44,6 @@ Cask 版は別の入力ソースに切り替えてから `brew uninstall --cask 
 Swift 6.2 以降と Homebrew を用意し、リポジトリのルートで実行します。
 
 ```sh
-brew install protobuf swift-protobuf
-./scripts/fetch-mozc-proto.sh
 ./scripts/fetch-emoji-annotations.sh
 ./scripts/install-ime.sh
 ```
@@ -55,4 +53,4 @@ brew install protobuf swift-protobuf
 
 ## ライセンス
 
-Apache License 2.0。nagi の著作権表示とクレジットを継承します。Mozc 由来のコードは BSD 3-Clause ライセンスに従います。 [LICENSE](LICENSE) · [LICENSE-Mozc](LICENSE-Mozc) · [nagi](https://github.com/nv-leo/nagi)
+Apache License 2.0。nagi の著作権表示とクレジットを継承します。 [LICENSE](LICENSE) · [nagi](https://github.com/nv-leo/nagi)

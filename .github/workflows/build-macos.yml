@@ -18,12 +18,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Prepare build dependencies
-        env:
-          HOMEBREW_NO_AUTO_UPDATE: "1"
         run: |
           swift --version
-          brew install protobuf swift-protobuf
-          ./scripts/fetch-mozc-proto.sh
           ./scripts/fetch-emoji-annotations.sh
       - name: Build frontend archive
         run: ./scripts/build-release-zip.sh

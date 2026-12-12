@@ -29,7 +29,7 @@ enum FirstRunPrompt {
         alert.alertStyle = .informational
         alert.messageText = "Yanagi input source registered"
         alert.informativeText =
-            "Log out and back in to select Yanagi in the input menu. Set up Mozc Server separately to enable conversion."
+            "Log out and back in to select Yanagi in the input menu. Start dojou and its configured engine to enable conversion."
         alert.addButton(withTitle: "Log Out Now")
         alert.addButton(withTitle: "Later")
 

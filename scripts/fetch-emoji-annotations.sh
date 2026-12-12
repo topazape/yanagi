@@ -28,8 +28,7 @@
 set -euo pipefail
 
 # Pinned CLDR-JSON release tag and Unicode emoji-test.txt version. Bump
-# deliberately, together — see the Mozc protobuf pin for the same
-# reasoning applied here.
+# both together.
 CLDR_TAG="48.2.1"
 EMOJI_TEST_VERSION="16.0"
 

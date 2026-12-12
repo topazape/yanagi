@@ -1,41 +1,17 @@
-// General settings for Yanagi.
-//
-// Observes YanagiSettings.shared / RecentEmojiStore.shared directly via
-// @ObservedObject, following the existing *.shared pattern (see
-// YanagiSettings.swift). Injecting nothing and reading .shared directly is
-// fine because this View is only ever used by the single
-// SettingsWindowController instance in the process.
-//
-// Mozc owns the conversion settings. The UI displays a snapshot and
-// updates each field against a fresh copy of the server's configuration.
-
-import YanagiMozcProto
+import DojouIPC
 import SwiftUI
+import YanagiConversionProto
 
 struct SettingsView: View {
-    // Select the property wrapper on SDKs that also expose a State macro.
+    private typealias Preferences = Dojou_Settings_V1_Preferences
+    private typealias HistoryMode = Dojou_Settings_V1_HistoryMode
     private typealias ViewState<Value> = State<Value>
 
+    private static let client = SettingsClient()
     @ObservedObject private var settings = YanagiSettings.shared
-
-    /// A lightweight, ephemeral message reporting the result of a reset
-    /// button — not worth the complexity of an Alert; a single line of
-    /// Text is enough, and there's no need to auto-dismiss it after a
-    /// few seconds either (leaving it up until the next action or window
-    /// close is harmless).
+    @ViewState private var engine: Dojou_Settings_V1_Settings?
+    @ViewState private var saving = false
     @ViewState private var statusMessage: String?
-
-    /// `nil` means not fetched yet (just opened, or the fetch failed).
-    /// The "変換" section stays disabled until this is populated —
-    /// showing controls against a placeholder Config and letting the
-    /// user act on it would risk overwriting the real current value with
-    /// SET_CONFIG.
-    @ViewState private var mozcConfig: Mozc_Config_Config?
-
-    /// Same upper bound as `CandidateWindow.pageSize` (9, already
-    /// referenced in YanagiInputController's header comments) — the mozc
-    /// protocol's own limit. Below 1 there'd be no candidates to show.
-    private static let suggestionsSizeRange: ClosedRange<Int> = 1...9
 
     var body: some View {
         Form {
@@ -55,43 +31,34 @@ struct SettingsView: View {
                     .foregroundStyle(.secondary)
             }
 
-            Section("Mozc Settings") {
-                if let mozcConfig {
-                    // Toggle descriptions use a short noun-phrase label
-                    // plus a gray caption underneath, matching how System
-                    // Settings' own toggles are laid out — not a
-                    // parenthetical stuffed mid-label. A parenthetical in
-                    // the middle of a label makes it briefly ambiguous
-                    // whether it's annotating the noun phrase or the verb
-                    // that follows it.
-                    Toggle(isOn: incognitoModeBinding) {
-                        VStack(alignment: .leading, spacing: 2) {
+            if let engine, engine.hasPreferences {
+                let prefs = engine.preferences
+                Section("Conversion settings") {
+                    if prefs.hasDisableLearning {
+                        Toggle(isOn: binding(\.disableLearning, prefs)) {
                             Text("Disable learning")
-                            Text("Incognito mode prevents Mozc from saving conversion and prediction history.")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
+                            Text("Stop saving conversion and prediction history.")
                         }
                     }
-                    Picker("Conversion history", selection: historyLearningLevelBinding) {
-                        Text("Learn from input").tag(Mozc_Config_Config.HistoryLearningLevel.defaultHistory)
-                        Text("Use existing history only").tag(Mozc_Config_Config.HistoryLearningLevel.readOnly)
-                        Text("Disable history").tag(Mozc_Config_Config.HistoryLearningLevel.noHistory)
+                    if prefs.hasHistoryMode {
+                        Picker("Conversion history", selection: binding(\.historyMode, prefs)) {
+                            Text("Learn from input").tag(HistoryMode.learn)
+                            Text("Use existing history only").tag(HistoryMode.readOnly)
+                            Text("Disable history").tag(HistoryMode.disabled)
+                        }
                     }
-                    Toggle(isOn: useTypingCorrectionBinding) {
-                        VStack(alignment: .leading, spacing: 2) {
+                    if prefs.hasTypingCorrection {
+                        Toggle(isOn: binding(\.typingCorrection, prefs)) {
                             Text("Enable typing correction")
-                            Text("Automatically correct typing errors")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
+                            Text("Automatically correct typing errors.")
                         }
                     }
-                    Stepper(value: suggestionsSizeBinding, in: Self.suggestionsSizeRange) {
-                        Text("Maximum candidates: \(mozcConfig.suggestionsSize)")
+                    if prefs.hasMaximumCandidates {
+                        Stepper("Maximum candidates: \(prefs.maximumCandidates)",
+                                value: binding(\.maximumCandidates, prefs), in: 1...9)
                     }
-                } else {
-                    Text("Loading Mozc settings…")
-                        .foregroundStyle(.secondary)
                 }
+                .disabled(saving)
             }
 
             Section("History") {
@@ -99,12 +66,21 @@ struct SettingsView: View {
                     RecentEmojiStore.shared.clear()
                     statusMessage = "Recent emoji cleared."
                 }
-                Button("Clear conversion and prediction history") {
-                    resetMozcHistory()
+                if engine?.canClearHistory == true {
+                    Button("Clear conversion and prediction history") {
+                        Task {
+                            do {
+                                try await Self.client.clearHistory()
+                                statusMessage = "Conversion and prediction history cleared."
+                            } catch {
+                                statusMessage = "Could not clear history: \(error)"
+                            }
+                        }
+                    }
+                    Text("This clears the selected engine’s shared learning data.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
                 }
-                Text("This clears the shared learning data on the connected Mozc Server.")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
             }
 
             if let statusMessage {
@@ -114,69 +90,30 @@ struct SettingsView: View {
             }
         }
         .formStyle(.grouped)
-        .task { await loadConfig() }
-    }
-
-    private func loadConfig() async {
-        do {
-            mozcConfig = try await MozcBridge.getConfig()
-        } catch {
-            statusMessage = "Could not load Mozc settings. Check dojou and Mozc with `brew services list`. (\(error))"
-        }
-    }
-
-    private func updateConfig(_ mutate: @escaping @Sendable (inout Mozc_Config_Config) -> Void) {
-        guard var config = mozcConfig else { return }
-        mutate(&config)
-        mozcConfig = config
-        Task {
+        .task {
             do {
-                try await MozcBridge.updateConfig(mutate)
-                statusMessage = nil
+                engine = try await Self.client.get()
             } catch {
-                statusMessage = "Could not apply settings: \(error)"
+                statusMessage = "Could not load conversion settings: \(error)"
             }
         }
     }
 
-    private var incognitoModeBinding: Binding<Bool> {
-        Binding(
-            get: { mozcConfig?.incognitoMode ?? false },
-            set: { newValue in updateConfig { $0.incognitoMode = newValue } }
-        )
-    }
-
-    private var historyLearningLevelBinding: Binding<Mozc_Config_Config.HistoryLearningLevel> {
-        Binding(
-            get: { mozcConfig?.historyLearningLevel ?? .defaultHistory },
-            set: { newValue in updateConfig { $0.historyLearningLevel = newValue } }
-        )
-    }
-
-    private var useTypingCorrectionBinding: Binding<Bool> {
-        Binding(
-            get: { mozcConfig?.useTypingCorrection ?? false },
-            set: { newValue in updateConfig { $0.useTypingCorrection = newValue } }
-        )
-    }
-
-    private var suggestionsSizeBinding: Binding<Int> {
-        Binding(
-            get: { Int(mozcConfig?.suggestionsSize ?? 3) },
-            set: { newValue in updateConfig { $0.suggestionsSize = UInt32(newValue) } }
-        )
-    }
-
-    /// Mozc history is shared across sessions, so the reset requires no input context.
-    private func resetMozcHistory() {
-        Task {
-            do {
-                try await MozcBridge.clearUserHistory()
-                try await MozcBridge.clearUserPrediction()
-                statusMessage = "Conversion and prediction history cleared."
-            } catch {
-                statusMessage = "Could not clear history: \(error)"
+    private func binding<Value>(_ key: WritableKeyPath<Preferences, Value>, _ prefs: Preferences) -> Binding<Value> {
+        Binding(get: { prefs[keyPath: key] }, set: { value in
+            guard !saving else { return }
+            var change = Preferences()
+            change[keyPath: key] = value
+            saving = true
+            Task { @MainActor in
+                defer { saving = false }
+                do {
+                    engine = try await Self.client.update(change)
+                    statusMessage = nil
+                } catch {
+                    statusMessage = "Could not apply settings: \(error)"
+                }
             }
-        }
+        })
     }
 }
